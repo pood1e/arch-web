@@ -3,6 +3,7 @@ import apprise from "@/assets/brands/apprise.png";
 import batfish from "@/assets/brands/batfish.png";
 import certManager from "@/assets/brands/cert-manager.svg";
 import containerlab from "@/assets/brands/containerlab.svg";
+import dynamo from "@/assets/brands/dynamo.svg";
 import gnmic from "@/assets/brands/gnmic.svg";
 import jumpserver from "@/assets/brands/jumpserver.png";
 import kagent from "@/assets/brands/kagent.svg";
@@ -30,6 +31,7 @@ export const BRAND_ICONS: Record<string, AssetIcon> = {
   batfish: { asset: { src: batfish } },
   "cert-manager": { asset: { src: certManager } },
   containerlab: { asset: { src: containerlab, lightBackground: true } },
+  dynamo: { asset: { src: dynamo } },
   gnmic: { asset: { src: gnmic } },
   jumpserver: { asset: { src: jumpserver } },
   kagent: { asset: { src: kagent } },

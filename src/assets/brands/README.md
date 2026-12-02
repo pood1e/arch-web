@@ -11,6 +11,7 @@
 | Batfish | [batfish.png](batfish.png) | [原始资源](https://raw.githubusercontent.com/batfish/batfish.github.io/a664801249b01808ae977713171b6ce464183786/assets/favicon/favicon-32x32.png) |
 | cert-manager | [cert-manager.svg](cert-manager.svg) | [原始资源](https://raw.githubusercontent.com/cncf/artwork/002662490acb2303c7301acc0256c00790e03e9f/projects/cert-manager/icon/color/cert-manager-icon-color.svg) |
 | containerlab | [containerlab.svg](containerlab.svg) | [原始资源](https://raw.githubusercontent.com/srl-labs/containerlab/00a360dcf492440f7e6a4c862697a54046e28d56/overrides/.icons/clab/icon.svg) |
+| Dynamo | [dynamo.svg](dynamo.svg) | [原始资源](https://raw.githubusercontent.com/ai-dynamo/dynamo/a65403d1133e02a2bb9415fab0ff8a35dc94568b/docs/fern/assets/img/dynamo-logo.svg) |
 | gNMIc | [gnmic.svg](gnmic.svg) | [原始资源](https://raw.githubusercontent.com/openconfig/gnmic/c708f77bff0e403b435d1795a4aa1889d53084d0/docs/images/favicon.svg) |
 | JumpServer | [jumpserver.png](jumpserver.png) | [原始资源](https://raw.githubusercontent.com/jumpserver/jumpserver/ac331bb74f054883ffea1559c8a044eb66fcd794/apps/static/img/logo.png) |
 | kagent | [kagent.svg](kagent.svg) | [原始资源](https://raw.githubusercontent.com/cncf/artwork/002662490acb2303c7301acc0256c00790e03e9f/projects/kagent/icon/color/kagent-icon-color.svg) |
