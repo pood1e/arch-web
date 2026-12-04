@@ -141,12 +141,52 @@ export function escXml(text: string): string {
 
 function estimateTextWidth(text: string, fontSize: number): number {
   let units = 0;
-  for (const ch of text) units += ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.58;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code > 0x2e80) units += 1.04;
+    else if (code >= 65 && code <= 90) units += 0.72;
+    else units += 0.58;
+  }
   return units * fontSize;
+}
+
+function fitTextWidth(text: string, maxWidth: number, fontSize: number): string {
+  if (estimateTextWidth(text, fontSize) <= maxWidth) return text;
+  let out = text;
+  while (out.length > 1 && estimateTextWidth(`${out}…`, fontSize) > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out}…`;
 }
 
 function truncateText(text: string, maxChars: number): string {
   return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
+}
+
+/** 按最大视觉宽度将标题折成最多两行，超出时末尾省略。 */
+function wrapTitleLines(text: string, maxWidth: number, fontSize: number): string[] {
+  if (estimateTextWidth(text, fontSize) <= maxWidth) return [text];
+  let split = 0;
+  let w = 0;
+  for (let i = 0; i < text.length; i++) {
+    const chW = (text.charCodeAt(i) > 0x2e80 ? 1.0 : 0.58) * fontSize;
+    if (w + chW > maxWidth && i > 0) {
+      split = i;
+      break;
+    }
+    w += chW;
+  }
+  if (!split) return [text];
+  // 尽量在空格或分隔符处换行
+  const breakAt = Math.max(text.lastIndexOf(" ", split), text.lastIndexOf("·", split));
+  const idx = breakAt > 2 ? breakAt + 1 : split;
+  const first = text.slice(0, idx).trim();
+  let second = text.slice(idx).trim();
+  while (second.length > 2 && estimateTextWidth(`${second}…`, fontSize) > maxWidth) {
+    second = second.slice(0, -1);
+  }
+  if (second.length < text.slice(idx).trim().length) second = `${second}…`;
+  return second ? [first, second] : [first];
 }
 
 export interface SvgResult {
@@ -215,11 +255,15 @@ export function buildSvgMarkup(
         node.kind === NodeKind.ZONE ? t.primary : node.kind === NodeKind.LAYER ? t.violet : t.info;
       const dash = node.kind === NodeKind.ZONE ? "" : ' stroke-dasharray="6 4"';
       const rx = node.kind === NodeKind.ZONE ? 16 : 12;
+      const maxPillW = Math.max(88, box.width - 28);
       const pillW = Math.min(
-        box.width - 28,
+        maxPillW,
         Math.max(96, Math.ceil(estimateTextWidth(node.title, 12.2)) + 40),
       );
-      const meta = node.subtitle ? escXml(truncateText(node.subtitle, 28)) : "";
+      const frameTitle = fitTextWidth(node.title, pillW - 36, 12.2);
+      const remainW = box.width - pillW - 36;
+      const meta =
+        node.subtitle && remainW > 56 ? escXml(fitTextWidth(node.subtitle, remainW, 11)) : "";
       const frameIcon = renderSvgInlineIcon(
         node.icon,
         node.kind,
@@ -234,7 +278,7 @@ export function buildSvgMarkup(
         <rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${rx}" fill="${color}" fill-opacity="0.045" stroke="${color}" stroke-opacity="0.45" stroke-width="1.25"${dash}/>
         <rect x="${box.x + 14}" y="${box.y + 9}" width="${pillW}" height="26" rx="8" fill="${t.card}" stroke="${color}" stroke-opacity="0.35" stroke-width="1"/>
         ${frameIcon}
-        <text x="${box.x + 44}" y="${box.y + 26.5}" font-size="12" font-weight="600" fill="${color}">${escXml(node.title)}</text>
+        <text x="${box.x + 44}" y="${box.y + 26.5}" font-size="12" font-weight="600" fill="${color}">${escXml(frameTitle)}</text>
         ${meta ? `<text x="${box.x + 22 + pillW}" y="${box.y + 26.5}" font-size="11" fill="${t.mutedForeground}">${meta}</text>` : ""}
       </g>`;
     })
@@ -278,12 +322,15 @@ export function buildSvgMarkup(
         ? `<rect x="${box.x + 4}" y="${box.y + 4}" width="${box.width}" height="${box.height}" rx="12" fill="${t.info}" fill-opacity="0.08" stroke="${t.info}" stroke-opacity="0.35" stroke-width="1"/>`
         : "";
       const sideBar = !domain
-        ? `<rect x="${box.x + 1}" y="${box.y + 8}" width="3.5" height="${box.height - 16}" rx="2" fill="${accent}"/>`
+        ? `<rect x="${box.x + 16}" y="${box.y + 1}" width="${box.width - 32}" height="3" rx="1.5" fill="${accent}"/>`
         : "";
-      const tileSize = 42;
-      const tileX = box.x + 12;
-      const tileY = box.y + (box.height - tileSize) / 2;
-      const textX = tileX + tileSize + 12;
+      const tileSize = 50;
+      const tileX = box.x + (box.width - tileSize) / 2;
+      const tags = node.tags.slice(0, 3);
+      const maxLineW = box.width - 20;
+      const lines = wrapTitleLines(node.title, maxLineW, 12.5);
+      const blockH = tileSize + 8 + lines.length * 16 + (tags.length ? 20 : 0);
+      const tileY = box.y + (box.height - blockH) / 2;
       const iconTile = renderSvgIconTile({
         icon: node.icon,
         kind: node.kind,
@@ -298,23 +345,28 @@ export function buildSvgMarkup(
         foreground: t.foreground,
       });
       const countText = domain ? `${domainLeaves(view.source, node.id).length}` : "";
-      const titleY = node.tags.length
-        ? box.y + 25
-        : node.subtitle
-          ? box.y + 27
-          : box.y + box.height / 2 + 4.5;
-      let tagX = textX;
-      const tagsMarkup = node.tags
-        .slice(0, 4)
-        .map((tag) => {
-          const text = truncateText(tag, 18);
-          let units = 0;
-          for (const ch of text) units += ch.charCodeAt(0) > 0x2e80 ? 1 : 0.58;
-          const tw = Math.round(units * 9.5 + 12);
-          if (tagX + tw > box.x + box.width - 10) return "";
+      const centerX = box.x + box.width / 2;
+      const firstLineY = tileY + tileSize + 20;
+      const titleMarkup = lines
+        .map(
+          (line, idx) =>
+            `<text x="${centerX}" y="${firstLineY + idx * 16}" text-anchor="middle" font-size="12.5" font-weight="600" fill="${t.foreground}">${escXml(line)}</text>`,
+        )
+        .join("");
+
+      const tagWidths = tags.map((tag) => {
+        const text = truncateText(tag, 14);
+        return { text, w: Math.round(estimateTextWidth(text, 9.5) + 12) };
+      });
+      const totalTagsW =
+        tagWidths.reduce((sum, item) => sum + item.w, 0) + Math.max(0, tagWidths.length - 1) * 4;
+      let tagX = centerX - totalTagsW / 2;
+      const tagY = tileY + tileSize + 8 + lines.length * 16 + 4;
+      const tagsMarkup = tagWidths
+        .map(({ text, w }) => {
           const tx = tagX;
-          tagX += tw + 5;
-          return `<rect x="${tx}" y="${box.y + box.height - 23}" width="${tw}" height="15" rx="4" fill="${t.muted}"/><text x="${tx + tw / 2}" y="${box.y + box.height - 12.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="${t.mutedForeground}">${escXml(text)}</text>`;
+          tagX += w + 4;
+          return `<rect x="${tx}" y="${tagY}" width="${w}" height="15" rx="4" fill="${t.muted}"/><text x="${tx + w / 2}" y="${tagY + 10.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="${t.mutedForeground}">${escXml(text)}</text>`;
         })
         .join("");
 
@@ -323,9 +375,8 @@ export function buildSvgMarkup(
         <rect class="arch-node-bg" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.2"${dash}/>
         ${sideBar}
         ${iconTile}
-        <text x="${textX}" y="${titleY}" font-size="13" font-weight="600" fill="${t.foreground}">${escXml(truncateText(node.title, 26))}</text>
-        ${countText ? `<rect x="${box.x + box.width - 34}" y="${box.y + 12}" width="22" height="16" rx="8" fill="${t.info}" fill-opacity="0.14"/><text x="${box.x + box.width - 23}" y="${box.y + 23.5}" text-anchor="middle" font-size="10" font-weight="600" fill="${t.info}">${countText}</text>` : ""}
-        ${node.subtitle ? `<text x="${textX}" y="${titleY + 17}" font-size="11" fill="${t.mutedForeground}">${escXml(truncateText(node.subtitle, 26))}</text>` : ""}
+        ${countText ? `<rect x="${box.x + box.width - 28}" y="${box.y + 7}" width="21" height="16" rx="8" fill="${t.info}" fill-opacity="0.14"/><text x="${box.x + box.width - 17.5}" y="${box.y + 18.5}" text-anchor="middle" font-size="10" font-weight="600" fill="${t.info}">${countText}</text>` : ""}
+        ${titleMarkup}
         ${tagsMarkup}
       </g>`;
     })

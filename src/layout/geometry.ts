@@ -35,35 +35,35 @@ export function frameHeader(node: DiagramNode): number {
   return FRAME_HEADER[node.kind] ?? 54;
 }
 
-/** 估算中英文混排文本视觉宽度（像素）。 */
+/** 估算中英文混排文本视觉宽度（像素），区分大写字母与汉字宽度避免误判换行。 */
 function measureText(text: string, fontSize: number): number {
   let units = 0;
   for (const ch of text) {
-    units += ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.56;
+    const code = ch.charCodeAt(0);
+    if (code > 0x2e80) units += 1.04;
+    else if (code >= 65 && code <= 90) units += 0.72;
+    else units += 0.58;
   }
   return units * fontSize;
 }
 
 /**
- * 按节点文本与标签估算紧凑且不截断的卡片尺寸。
+ * 按上下结构卡片（图标在上、标题居中、可选标签）估算紧凑尺寸。
  */
 export function measureLeaf(
   node: DiagramNode,
-  options: { hasDomainBadge?: boolean; hasChangeBadge?: boolean } = {},
+  _options: { hasDomainBadge?: boolean; hasChangeBadge?: boolean } = {},
 ): { width: number; height: number } {
-  const titleW =
-    measureText(node.title, 13.5) +
-    (options.hasDomainBadge ? 56 : 0) +
-    (options.hasChangeBadge ? 40 : 0);
-  const subtitleW = node.subtitle ? measureText(node.subtitle, 11.5) : 0;
-  const tagsW = node.tags.length
-    ? node.tags.reduce((sum, tag) => sum + measureText(tag, 10.5) + 18, 0) +
-      Math.max(0, node.tags.length - 1) * 6
+  const titleW = measureText(node.title, 12.8);
+  const tags = node.tags.slice(0, 3);
+  const tagsW = tags.length
+    ? tags.reduce((sum, tag) => sum + measureText(tag, 10) + 14, 0) +
+      Math.max(0, tags.length - 1) * 4
     : 0;
-  // 左侧大图标块（44px）+ 间距与内边距（42px）
-  const contentW = Math.max(titleW, subtitleW, tagsW) + 86;
-  const width = Math.round(Math.min(320, Math.max(220, contentW)));
-  const hasBottomMeta = node.tags.length > 0 || !!node.repository;
-  const height = hasBottomMeta ? 84 : node.subtitle ? 66 : 58;
+  const idealW = Math.max(titleW, tagsW) + 34;
+  const width = Math.round(Math.min(196, Math.max(142, idealW)));
+  const titleLines = titleW > width - 24 ? 2 : 1;
+  const baseH = titleLines === 2 ? 124 : 104;
+  const height = tags.length ? baseH + 24 : baseH;
   return { width, height };
 }
