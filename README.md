@@ -4,7 +4,7 @@
 
 ## 核心能力
 
-- **通用逻辑图与架构图（`arch.v1.Diagram`）**：支持自上而下（分层架构）与自左向右（原理图、数据流、流水线）双向布局，基于 ELK 正交避障路由生成平滑圆角连线与自适应卡片尺寸。
+- **通用逻辑图与架构图（`arch.v1.Diagram`）**：支持自上而下（分层架构）与自左向右（原理图、数据流、流水线）双向布局，基于 ELK 分层端口分配生成平滑贝塞尔连线与自适应卡片尺寸。
 - **丰富的语义建模**：提供边界（`ZONE`）、分层（`LAYER`）、分组（`GROUP`）三类容器与服务、存储、队列、制品、外部、步骤、分支七类叶子节点，以及调用、数据、事件、配置、反馈五类连线。
 - **交互式核心链路漫游（`Flow`）**：在图上按有序步骤高亮路径、展示步骤编号与原理解说，支持键盘方向键翻步。
 - **领域总览与下钻**：声明 `domains` 后自动生成分类总览与单领域视图，合并跨领域连线并支持双击下钻。
@@ -81,7 +81,7 @@ docker buildx build --build-context data=docs/architecture --tag architecture \
 | `schemas` | 由 Proto 自动派生的 Draft 2020-12 JSON Schema |
 | `scripts` | CLI 工具（`check` / `export` / `scaffold` / `schema`） |
 | `src/model` | Proto 解析、片段合并、索引、领域投影与通用校验 |
-| `src/layout` | 动态尺寸估算、双向 ELK 布局与圆角正交避障路由 |
+| `src/layout` | 动态尺寸估算、双向 ELK 布局与贝塞尔连线路由 |
 | `src/graph` | React Flow 元素生成、链路漫游与搜索高亮 |
 | `src/components` | 画布、语义节点、链路漫游条、领域胶囊、详情栏、示意图与迁移视图 |
 | `src/lib` | 图标表、Mermaid 渲染及 PNG / SVG / 交互式 HTML 导出 |

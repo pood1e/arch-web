@@ -90,3 +90,16 @@ test("focuses search results, notes, repositories and fits canvas", async ({ pag
   await page.getByRole("button", { name: "放大" }).click();
   await expect.poll(() => viewport(page)).not.toBe(before);
 });
+
+test("keeps scrolled viewport position stable while hovering nodes", async ({ page }) => {
+  await open(page, "current", 13);
+  const initial = await viewport(page);
+  await page.mouse.move(720, 450);
+  await page.mouse.wheel(0, 240);
+  await expect.poll(() => viewport(page)).not.toBe(initial);
+  const afterScroll = await viewport(page);
+
+  await node(page, "monolith").dispatchEvent("mouseenter");
+  await page.waitForTimeout(200);
+  expect(await viewport(page)).toBe(afterScroll);
+});

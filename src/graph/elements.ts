@@ -170,8 +170,8 @@ export function decorateElements(
         data: edge.data ? { ...edge.data, focused, trailed } : edge.data,
         style: {
           ...edge.style,
-          opacity: focused ? 1 : trailed ? 0.55 : faded ? 0.1 : 0.7,
-          strokeWidth: focused ? 2.4 : trailed ? 1.8 : 1.5,
+          opacity: focused ? 1 : trailed ? 0.52 : faded ? 0.08 : 0.45,
+          strokeWidth: focused ? 2.2 : trailed ? 1.7 : 1.4,
         },
       },
     ];

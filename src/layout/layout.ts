@@ -1,6 +1,6 @@
 import { runElk } from "@elk-engine";
 import type { XYPosition } from "@xyflow/react";
-import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api.js";
+import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api.js";
 import {
   FRAME_PADDING,
   frameHeader,
@@ -20,12 +20,10 @@ function baseLayoutOptions(direction: LayoutDirection) {
     "elk.direction": horizontal ? "RIGHT" : "DOWN",
     "elk.hierarchyHandling": "INCLUDE_CHILDREN",
     "elk.edgeRouting": "ORTHOGONAL",
-    "elk.spacing.nodeNode": "30",
-    "elk.spacing.edgeNode": "20",
-    "elk.spacing.edgeEdge": "14",
-    "elk.layered.spacing.nodeNodeBetweenLayers": horizontal ? "108" : "64",
-    "elk.layered.spacing.edgeNodeBetweenLayers": "20",
-    "elk.layered.spacing.edgeEdgeBetweenLayers": "16",
+    "elk.spacing.nodeNode": horizontal ? "26" : "24",
+    "elk.layered.spacing.nodeNodeBetweenLayers": horizontal ? "84" : "46",
+    "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+    "elk.layered.spacing.edgeEdgeBetweenLayers": "6",
     "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
     "elk.layered.cycleBreaking.strategy": "GREEDY",
     "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
@@ -33,7 +31,8 @@ function baseLayoutOptions(direction: LayoutDirection) {
 }
 
 /**
- * 使用 ELK 分层正交算法排布嵌套容器与连线，支持自上而下与自左向右两种主轴方向。
+ * 使用 ELK 分层算法排布嵌套容器与节点端口，支持自上而下与自左向右两种方向；
+ * 由 ports 均匀错开多边锚点，再经 routeEdges 生成流畅的贝塞尔曲线。
  */
 export async function layoutDiagram(
   view: DiagramView,
@@ -43,6 +42,19 @@ export async function layoutDiagram(
   const { model } = view;
   const resolvedDir =
     direction === LayoutDirection.UNSPECIFIED ? LayoutDirection.TOP_DOWN : direction;
+  const horizontal = resolvedDir === LayoutDirection.LEFT_RIGHT;
+
+  const ports = new Map<string, ElkPort[]>();
+  const addPort = (nodeId: string, portId: string, side: "NORTH" | "SOUTH" | "EAST" | "WEST") =>
+    ports.set(nodeId, [
+      ...(ports.get(nodeId) ?? []),
+      { id: portId, width: 0, height: 0, layoutOptions: { "elk.port.side": side } },
+    ]);
+
+  for (const [id, edge] of model.edges) {
+    addPort(edge.source, `${id}:source`, horizontal ? "EAST" : "SOUTH");
+    addPort(edge.target, `${id}:target`, horizontal ? "WEST" : "NORTH");
+  }
 
   const declare = (node: DiagramNode): ElkNode => {
     const children = model.children.get(node.id);
@@ -54,6 +66,8 @@ export async function layoutDiagram(
       return {
         id: node.id,
         ...size,
+        ports: ports.get(node.id),
+        layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
       };
     }
     return {
@@ -80,15 +94,15 @@ export async function layoutDiagram(
         }
         return declared;
       }),
-      edges: [...model.edges].map(([id, edge]): ElkExtendedEdge => {
+      edges: [...model.edges].map(([id]): ElkExtendedEdge => {
         const calls = callWeights.get(id) ?? 0;
         return {
           id,
-          sources: [edge.source],
-          targets: [edge.target],
+          sources: [`${id}:source`],
+          targets: [`${id}:target`],
           layoutOptions: {
             "elk.layered.priority.direction": String(calls * 10),
-            "elk.layered.priority.shortness": String(Math.max(1, calls)),
+            "elk.layered.priority.shortness": String(calls),
           },
         };
       }),
@@ -101,9 +115,7 @@ export async function layoutDiagram(
   );
 
   const boxes = new Map<string, Rect>();
-  const origins = new Map<string, XYPosition>([["root", { x: 0, y: 0 }]]);
-  const rawEdges: ElkExtendedEdge[] = [];
-
+  const endpoints = new Map<string, XYPosition>();
   const flatten = (node: ElkNode, origin: XYPosition) => {
     const box = {
       x: origin.x + (node.x ?? 0),
@@ -112,26 +124,12 @@ export async function layoutDiagram(
       height: node.height ?? 0,
     };
     boxes.set(node.id, box);
-    origins.set(node.id, { x: box.x, y: box.y });
-    if (node.edges) rawEdges.push(...node.edges);
+    for (const port of node.ports ?? []) {
+      endpoints.set(port.id, { x: box.x + (port.x ?? 0), y: box.y + (port.y ?? 0) });
+    }
     for (const child of node.children ?? []) flatten(child, box);
   };
-  if (result.edges) rawEdges.push(...result.edges);
   for (const node of result.children ?? []) flatten(node, { x: 0, y: 0 });
 
-  const elkPaths = new Map<string, XYPosition[]>();
-  for (const edge of rawEdges) {
-    const section = edge.sections?.[0];
-    if (!section) continue;
-    const containerId = (edge as ElkExtendedEdge & { container?: string }).container ?? "root";
-    const offset = origins.get(containerId) ?? { x: 0, y: 0 };
-    const pts: XYPosition[] = [
-      section.startPoint,
-      ...(section.bendPoints ?? []),
-      section.endPoint,
-    ].map((pt) => ({ x: offset.x + pt.x, y: offset.y + pt.y }));
-    elkPaths.set(edge.id, pts);
-  }
-
-  return { boxes, ...routeEdges(model, boxes, elkPaths, resolvedDir) };
+  return { boxes, ...routeEdges(model, boxes, endpoints, resolvedDir) };
 }

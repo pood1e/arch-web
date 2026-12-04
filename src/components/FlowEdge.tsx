@@ -24,17 +24,6 @@ export function FlowEdge({
         markerStart={markerStart}
         interactionWidth={interactionWidth}
       />
-      {focused && (
-        <path
-          d={route.path}
-          fill="none"
-          stroke={style?.stroke}
-          strokeWidth={2.6}
-          strokeDasharray="6 6"
-          strokeLinecap="round"
-          className="arch-edge-animated pointer-events-none opacity-85"
-        />
-      )}
       {label && (
         <EdgeLabelRenderer>
           <div
@@ -47,7 +36,7 @@ export function FlowEdge({
               "nodrag nopan max-w-[190px] truncate rounded-md border px-1.5 py-0.5 text-[10.5px] leading-tight transition-all duration-150",
               focused
                 ? "z-30 border-primary/50 bg-card font-semibold text-foreground shadow-sm"
-                : "z-10 border-border/80 bg-card/92 font-medium text-foreground/80",
+                : "z-10 border-border/80 bg-card/94 font-medium text-foreground/80",
             )}
           >
             {label}

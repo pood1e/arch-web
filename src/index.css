@@ -99,13 +99,3 @@
 .react-flow__minimap svg {
   border-radius: inherit;
 }
-
-@keyframes arch-edge-flow {
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-.arch-edge-animated {
-  animation: arch-edge-flow 0.9s linear infinite;
-}

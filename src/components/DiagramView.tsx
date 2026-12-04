@@ -101,16 +101,21 @@ export function DiagramViewComponent({
     document.title = [scopeTitle, source.title].filter(Boolean).join(" · ");
   }, [scopeTitle, source]);
 
-  // 布局方向切换完成后重新适应视图
-  const fittedRef = useRef(false);
+  // 仅当新布局几何结果生成（例如切换纵/横向）时适配一次视口，避免 hover/选中重渲染重置用户滚动位置。
+  const initialFitDoneRef = useRef<typeof geometry>(null);
+  const showInitialViewRef = useRef(canvas.showInitialView);
+  showInitialViewRef.current = canvas.showInitialView;
   useEffect(() => {
     if (!geometry || !base) return;
-    if (fittedRef.current) {
-      canvas.showInitialView();
-    } else {
-      fittedRef.current = true;
+    if (initialFitDoneRef.current === null) {
+      initialFitDoneRef.current = geometry;
+      return;
     }
-  }, [geometry, base, canvas]);
+    if (initialFitDoneRef.current !== geometry) {
+      initialFitDoneRef.current = geometry;
+      showInitialViewRef.current();
+    }
+  }, [geometry, base]);
 
   // 键盘快捷键：/ 搜索、Escape 关闭、左右方向键切换链路步骤
   useEffect(() => {
