@@ -9,7 +9,8 @@ import { isContainer } from "@/model/diagram";
 import type { DiagramView } from "@/model/views";
 
 const FIT_PADDING = 0.08;
-const MIN_INITIAL_ZOOM = 0.25;
+const MIN_FIT_ALL_ZOOM = 0.42;
+const MIN_READABLE_ZOOM = 0.56;
 
 /** 画布视口操作：首屏居中完整适配、缩放、节点聚焦与 PNG/SVG/HTML 导出。 */
 export function useCanvasActions(
@@ -25,7 +26,7 @@ export function useCanvasActions(
 
   /**
    * 优先将整张图优雅完整地展示在视口居中位置；
-   * 仅当图极大、整体缩放低于可读下限时，回落到起点对齐并允许平移浏览。
+   * 超大图缩放到低于可读下限时，保证清晰可读缩放比并从顶部安全区对齐浏览。
    */
   const showInitialView = useCallback(() => {
     const canvas = canvasRef.current?.getBoundingClientRect();
@@ -33,31 +34,38 @@ export function useCanvasActions(
     const bounds = getNodesBounds(elements.nodes);
     if (!bounds.width || !bounds.height) return;
 
+    const topPad = view.source.domains.size > 0 ? 72 : 48;
     const padX = Math.min(64, canvas.width * 0.05);
-    const padY = Math.min(72, canvas.height * 0.08);
+    const padBottom = 64;
     const fitW = (canvas.width - padX * 2) / bounds.width;
-    const fitH = (canvas.height - padY * 2) / bounds.height;
+    const fitH = (canvas.height - topPad - padBottom) / bounds.height;
     const fitBoth = Math.min(1, fitW, fitH);
 
-    if (fitBoth >= MIN_INITIAL_ZOOM) {
+    if (fitBoth >= MIN_FIT_ALL_ZOOM) {
       void flow.setViewport({
         x: (canvas.width - bounds.width * fitBoth) / 2 - bounds.x * fitBoth,
-        y: (canvas.height - bounds.height * fitBoth) / 2 - bounds.y * fitBoth,
+        y:
+          topPad +
+          (canvas.height - topPad - padBottom - bounds.height * fitBoth) / 2 -
+          bounds.y * fitBoth,
         zoom: fitBoth,
       });
       return;
     }
 
-    const zoom = Math.min(1, Math.max(MIN_INITIAL_ZOOM, Math.min(fitW, fitH)));
-    const fitsHeight = bounds.height * zoom <= canvas.height - padY * 2;
+    const zoom = Math.min(0.85, Math.max(MIN_READABLE_ZOOM, fitW));
+    const fitsWidth = bounds.width * zoom <= canvas.width - padX * 2;
+    const fitsHeight = bounds.height * zoom <= canvas.height - topPad - padBottom;
     void flow.setViewport({
-      x: padX - bounds.x * zoom,
+      x: fitsWidth
+        ? (canvas.width - bounds.width * zoom) / 2 - bounds.x * zoom
+        : padX - bounds.x * zoom,
       y: fitsHeight
-        ? (canvas.height - bounds.height * zoom) / 2 - bounds.y * zoom
-        : padY - bounds.y * zoom,
+        ? topPad + (canvas.height - topPad - padBottom - bounds.height * zoom) / 2 - bounds.y * zoom
+        : topPad - bounds.y * zoom,
       zoom,
     });
-  }, [canvasRef, elements, flow]);
+  }, [canvasRef, elements, flow, view.source.domains.size]);
 
   const fitAll = useCallback(
     () => void flow.fitView({ padding: FIT_PADDING, duration: 320 }),

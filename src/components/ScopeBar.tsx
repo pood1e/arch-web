@@ -15,44 +15,46 @@ export function ScopeBar({
 }) {
   if (!domains.length) return null;
   return (
-    <nav
-      aria-label="领域视图"
-      className="pointer-events-auto absolute top-3 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-border/90 bg-card/92 p-1 text-[12px] shadow-sm backdrop-blur"
-    >
-      <button
-        type="button"
-        aria-pressed={active === ""}
-        onClick={() => onChange("")}
-        className={clsx(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
-          active === ""
-            ? "bg-primary font-medium text-primary-foreground shadow-xs"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
-        )}
+    <div className="pointer-events-none absolute inset-x-4 top-3 z-20 flex justify-center">
+      <nav
+        aria-label="领域视图"
+        className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/90 bg-card/92 p-1 text-[12px] shadow-sm backdrop-blur"
       >
-        <LayoutGrid className="size-3.5" />
-        <span>领域总览</span>
-      </button>
-      {domains.map((domain) => {
-        const current = active === domain.id;
-        return (
-          <button
-            key={domain.id}
-            type="button"
-            aria-pressed={current}
-            onClick={() => onChange(domain.id)}
-            className={clsx(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
-              current
-                ? "bg-primary font-medium text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <NodeIcon icon={domain.icon} className="size-3.5 shrink-0" />
-            <span>{domain.title}</span>
-          </button>
-        );
-      })}
-    </nav>
+        <button
+          type="button"
+          aria-pressed={active === ""}
+          onClick={() => onChange("")}
+          className={clsx(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
+            active === ""
+              ? "bg-primary font-medium text-primary-foreground shadow-xs"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          <LayoutGrid className="size-3.5" />
+          <span>领域总览</span>
+        </button>
+        {domains.map((domain) => {
+          const current = active === domain.id;
+          return (
+            <button
+              key={domain.id}
+              type="button"
+              aria-pressed={current}
+              onClick={() => onChange(domain.id)}
+              className={clsx(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
+                current
+                  ? "bg-primary font-medium text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <NodeIcon icon={domain.icon} className="size-3.5 shrink-0" />
+              <span>{domain.title}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

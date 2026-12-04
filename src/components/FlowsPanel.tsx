@@ -23,7 +23,10 @@ export function FlowsPanel({
           <PanelItem
             key={flow.id}
             active={active}
-            onClick={() => onFocus(active ? null : { type: "flow", id: flow.id, step: 0 })}
+            onClick={() => {
+              onFocus(active ? null : { type: "flow", id: flow.id, step: 0 });
+              if (!active) onClose();
+            }}
           >
             <div className="flex items-start gap-2">
               <Play className="mt-0.5 size-3.5 shrink-0 text-primary" />
