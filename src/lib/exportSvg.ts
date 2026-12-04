@@ -1,4 +1,5 @@
 import type { Geometry } from "@/layout/geometry";
+import { renderSvgIconTile, renderSvgInlineIcon } from "@/lib/svgIcon";
 import {
   ancestors,
   Change,
@@ -138,6 +139,12 @@ export function escXml(text: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function estimateTextWidth(text: string, fontSize: number): number {
+  let units = 0;
+  for (const ch of text) units += ch.charCodeAt(0) > 0x2e80 ? 1.0 : 0.58;
+  return units * fontSize;
+}
+
 function truncateText(text: string, maxChars: number): string {
   return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
 }
@@ -208,13 +215,27 @@ export function buildSvgMarkup(
         node.kind === NodeKind.ZONE ? t.primary : node.kind === NodeKind.LAYER ? t.violet : t.info;
       const dash = node.kind === NodeKind.ZONE ? "" : ' stroke-dasharray="6 4"';
       const rx = node.kind === NodeKind.ZONE ? 16 : 12;
-      const pillW = Math.min(box.width - 28, Math.max(84, node.title.length * 13 + 28));
+      const pillW = Math.min(
+        box.width - 28,
+        Math.max(96, Math.ceil(estimateTextWidth(node.title, 12.2)) + 40),
+      );
       const meta = node.subtitle ? escXml(truncateText(node.subtitle, 28)) : "";
+      const frameIcon = renderSvgInlineIcon(
+        node.icon,
+        node.kind,
+        box.x + 22,
+        box.y + 14,
+        16,
+        color,
+        options.theme,
+        t.foreground,
+      );
       return `<g class="arch-frame" data-node-id="${escXml(node.id)}">
         <rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${rx}" fill="${color}" fill-opacity="0.045" stroke="${color}" stroke-opacity="0.45" stroke-width="1.25"${dash}/>
-        <rect x="${box.x + 14}" y="${box.y + 10}" width="${pillW}" height="24" rx="7" fill="${t.card}" stroke="${color}" stroke-opacity="0.35" stroke-width="1"/>
-        <text x="${box.x + 24}" y="${box.y + 26}" font-size="12" font-weight="600" fill="${color}">${escXml(node.title)}</text>
-        ${meta ? `<text x="${box.x + 22 + pillW}" y="${box.y + 26}" font-size="11" fill="${t.mutedForeground}">${meta}</text>` : ""}
+        <rect x="${box.x + 14}" y="${box.y + 9}" width="${pillW}" height="26" rx="8" fill="${t.card}" stroke="${color}" stroke-opacity="0.35" stroke-width="1"/>
+        ${frameIcon}
+        <text x="${box.x + 44}" y="${box.y + 26.5}" font-size="12" font-weight="600" fill="${color}">${escXml(node.title)}</text>
+        ${meta ? `<text x="${box.x + 22 + pillW}" y="${box.y + 26.5}" font-size="11" fill="${t.mutedForeground}">${meta}</text>` : ""}
       </g>`;
     })
     .join("");
@@ -259,9 +280,30 @@ export function buildSvgMarkup(
       const sideBar = !domain
         ? `<rect x="${box.x + 1}" y="${box.y + 8}" width="3.5" height="${box.height - 16}" rx="2" fill="${accent}"/>`
         : "";
+      const tileSize = 42;
+      const tileX = box.x + 12;
+      const tileY = box.y + (box.height - tileSize) / 2;
+      const textX = tileX + tileSize + 12;
+      const iconTile = renderSvgIconTile({
+        icon: node.icon,
+        kind: node.kind,
+        x: tileX,
+        y: tileY,
+        tileSize,
+        accent,
+        theme: options.theme,
+        cardFill: t.card,
+        mutedFill: t.muted,
+        borderColor: t.border,
+        foreground: t.foreground,
+      });
       const countText = domain ? `${domainLeaves(view.source, node.id).length}` : "";
-      const titleY = node.subtitle || node.tags.length ? box.y + 24 : box.y + box.height / 2 + 4;
-      let tagX = box.x + 16;
+      const titleY = node.tags.length
+        ? box.y + 25
+        : node.subtitle
+          ? box.y + 27
+          : box.y + box.height / 2 + 4.5;
+      let tagX = textX;
       const tagsMarkup = node.tags
         .slice(0, 4)
         .map((tag) => {
@@ -272,7 +314,7 @@ export function buildSvgMarkup(
           if (tagX + tw > box.x + box.width - 10) return "";
           const tx = tagX;
           tagX += tw + 5;
-          return `<rect x="${tx}" y="${box.y + box.height - 22}" width="${tw}" height="15" rx="4" fill="${t.muted}"/><text x="${tx + tw / 2}" y="${box.y + box.height - 11.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="${t.mutedForeground}">${escXml(text)}</text>`;
+          return `<rect x="${tx}" y="${box.y + box.height - 23}" width="${tw}" height="15" rx="4" fill="${t.muted}"/><text x="${tx + tw / 2}" y="${box.y + box.height - 12.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="${t.mutedForeground}">${escXml(text)}</text>`;
         })
         .join("");
 
@@ -280,9 +322,10 @@ export function buildSvgMarkup(
         ${stackShadow}
         <rect class="arch-node-bg" x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.2"${dash}/>
         ${sideBar}
-        <text x="${box.x + 16}" y="${titleY}" font-size="13" font-weight="600" fill="${t.foreground}">${escXml(truncateText(node.title, 22))}</text>
-        ${countText ? `<rect x="${box.x + box.width - 34}" y="${box.y + 11}" width="22" height="16" rx="8" fill="${t.info}" fill-opacity="0.14"/><text x="${box.x + box.width - 23}" y="${box.y + 22.5}" text-anchor="middle" font-size="10" font-weight="600" fill="${t.info}">${countText}</text>` : ""}
-        ${node.subtitle ? `<text x="${box.x + 16}" y="${titleY + 17}" font-size="11" fill="${t.mutedForeground}">${escXml(truncateText(node.subtitle, 28))}</text>` : ""}
+        ${iconTile}
+        <text x="${textX}" y="${titleY}" font-size="13" font-weight="600" fill="${t.foreground}">${escXml(truncateText(node.title, 26))}</text>
+        ${countText ? `<rect x="${box.x + box.width - 34}" y="${box.y + 12}" width="22" height="16" rx="8" fill="${t.info}" fill-opacity="0.14"/><text x="${box.x + box.width - 23}" y="${box.y + 23.5}" text-anchor="middle" font-size="10" font-weight="600" fill="${t.info}">${countText}</text>` : ""}
+        ${node.subtitle ? `<text x="${textX}" y="${titleY + 17}" font-size="11" fill="${t.mutedForeground}">${escXml(truncateText(node.subtitle, 26))}</text>` : ""}
         ${tagsMarkup}
       </g>`;
     })

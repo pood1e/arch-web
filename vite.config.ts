@@ -63,12 +63,8 @@ export default defineConfig({
   server: { fs: { allow: [".", data] } },
   build: {
     outDir,
-    ...(singleFile
-      ? {
-          assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-          cssCodeSplit: false,
-        }
-      : {}),
+    assetsInlineLimit: singleFile ? Number.MAX_SAFE_INTEGER : 32768,
+    ...(singleFile ? { cssCodeSplit: false } : {}),
   },
   test: {
     include: ["src/**/*.test.ts", `${path}/**/*.test.ts`],

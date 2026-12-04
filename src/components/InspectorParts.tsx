@@ -1,9 +1,10 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import { NodeIcon } from "@/components/NodeIcon";
+import { iconTileClass, NodeIcon } from "@/components/NodeIcon";
 import { edgeColor } from "@/graph/elements";
 import type { Focus } from "@/graph/highlight";
+import { isBrandIcon, resolveIcon } from "@/lib/icons";
 import { type DiagramEdge, NodeKind } from "@/model/diagram";
 import { type DiagramView, scopeOf } from "@/model/views";
 
@@ -24,12 +25,19 @@ export function Heading({
   subtitle?: string;
   children?: ReactNode;
 }) {
+  const iconDef = resolveIcon(icon, kind);
+  const brand = isBrandIcon(iconDef);
   return (
     <header className="pr-8">
       {children && <div className="flex flex-wrap gap-1.5">{children}</div>}
-      <h2 className="mt-2 flex items-center gap-2 font-semibold text-[16px] leading-snug">
-        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-foreground/85">
-          <NodeIcon icon={icon} kind={kind} className="size-4" />
+      <h2 className="mt-2 flex items-center gap-2.5 font-semibold text-[16px] leading-snug">
+        <span
+          className={clsx(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            iconTileClass(iconDef, "bg-muted text-foreground/85 ring-1 ring-inset ring-border/70"),
+          )}
+        >
+          <NodeIcon icon={icon} kind={kind} framed className={brand ? "size-[26px]" : "size-5"} />
         </span>
         <span>{title}</span>
       </h2>
@@ -101,7 +109,7 @@ export function NodeButton({
       onClick={() => onFocus({ type: "node", id })}
       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted"
     >
-      <NodeIcon icon={node.icon} kind={node.kind} className="size-4 shrink-0" />
+      <NodeIcon icon={node.icon} kind={node.kind} className="size-5 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{node.title}</span>
         {node.subtitle && (

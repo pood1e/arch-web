@@ -13,10 +13,14 @@ describe("static SVG and HTML export", () => {
       subtitle: "读写分离与回源",
       direction: "LAYOUT_DIRECTION_LEFT_RIGHT",
       nodes: [
-        { id: "client", kind: "NODE_KIND_EXTERNAL", title: "客户端" },
-        { id: "cache", kind: "NODE_KIND_STORE", title: "Redis", tags: ["<1ms"] },
+        { id: "client", kind: "NODE_KIND_EXTERNAL", title: "客户端", icon: "user" },
+        { id: "cache", kind: "NODE_KIND_STORE", title: "Redis", icon: "redis", tags: ["<1ms"] },
+        { id: "kv", kind: "NODE_KIND_STORE", title: "Mooncake", icon: "mooncake" },
       ],
-      edges: [{ source: "client", target: "cache", kind: "EDGE_KIND_DATA", label: "GET key" }],
+      edges: [
+        { source: "client", target: "cache", kind: "EDGE_KIND_DATA", label: "GET key" },
+        { source: "cache", target: "kv", kind: "EDGE_KIND_DATA" },
+      ],
       flows: [
         {
           id: "read",
@@ -39,6 +43,9 @@ describe("static SVG and HTML export", () => {
     expect(svg).toContain("<svg");
     expect(svg).toContain("Redis");
     expect(svg).toContain("GET key");
+    // 静态 SVG 导出应包含品牌路径、资产图片与语义图标
+    expect(svg).toContain("<image ");
+    expect(svg).toContain('viewBox="0 0 24 24"');
 
     const html = buildInteractiveHtml(view, geometry, { theme: "light", showEdgeLabels: true });
     expect(html).toContain("<!doctype html>");

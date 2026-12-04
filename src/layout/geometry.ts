@@ -26,9 +26,9 @@ export interface Geometry {
 export const FRAME_PADDING = 20;
 
 const FRAME_HEADER: Partial<Record<NodeKind, number>> = {
-  [NodeKind.ZONE]: 62,
-  [NodeKind.LAYER]: 56,
-  [NodeKind.GROUP]: 52,
+  [NodeKind.ZONE]: 66,
+  [NodeKind.LAYER]: 60,
+  [NodeKind.GROUP]: 56,
 };
 
 export function frameHeader(node: DiagramNode): number {
@@ -60,10 +60,10 @@ export function measureLeaf(
     ? node.tags.reduce((sum, tag) => sum + measureText(tag, 10.5) + 18, 0) +
       Math.max(0, node.tags.length - 1) * 6
     : 0;
-  // 左侧图标区（36px）+ 间距与内边距（36px）
-  const contentW = Math.max(titleW, subtitleW, tagsW) + 72;
-  const width = Math.round(Math.min(300, Math.max(204, contentW)));
+  // 左侧大图标块（44px）+ 间距与内边距（42px）
+  const contentW = Math.max(titleW, subtitleW, tagsW) + 86;
+  const width = Math.round(Math.min(320, Math.max(220, contentW)));
   const hasBottomMeta = node.tags.length > 0 || !!node.repository;
-  const height = hasBottomMeta ? 78 : node.subtitle ? 60 : 52;
+  const height = hasBottomMeta ? 84 : node.subtitle ? 66 : 58;
   return { width, height };
 }

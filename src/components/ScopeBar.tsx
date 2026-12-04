@@ -27,11 +27,11 @@ export function ScopeBar({
           className={clsx(
             "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
             active === ""
-              ? "bg-primary font-medium text-primary-foreground shadow-xs"
+              ? "bg-primary/12 font-semibold text-primary ring-1 ring-inset ring-primary/35 dark:bg-primary/20 dark:ring-primary/45"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          <LayoutGrid className="size-3.5" />
+          <LayoutGrid className="size-4" />
           <span>领域总览</span>
         </button>
         {domains.map((domain) => {
@@ -45,11 +45,11 @@ export function ScopeBar({
               className={clsx(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors",
                 current
-                  ? "bg-primary font-medium text-primary-foreground shadow-xs"
+                  ? "bg-primary/12 font-semibold text-primary ring-1 ring-inset ring-primary/35 dark:bg-primary/20 dark:ring-primary/45"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <NodeIcon icon={domain.icon} className="size-3.5 shrink-0" />
+              <NodeIcon icon={domain.icon} className="size-4 shrink-0" />
               <span>{domain.title}</span>
             </button>
           );

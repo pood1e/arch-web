@@ -41,7 +41,7 @@ export function NodeChip({
         (!retired && CHIP_TONES[node.change]) || "border-border",
       )}
     >
-      <NodeIcon icon={node.icon} kind={node.kind} className="size-3.5 shrink-0" />
+      <NodeIcon icon={node.icon} kind={node.kind} className="size-4 shrink-0" />
       <span
         className={clsx(
           "truncate font-medium",

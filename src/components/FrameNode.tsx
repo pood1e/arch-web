@@ -71,11 +71,11 @@ function FrameNodeView({ data, selected }: NodeProps<FrameFlowNode>) {
       >
         <span
           className={clsx(
-            "inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-0.5 font-semibold text-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+            "inline-flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-1 font-semibold text-[12.5px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
             toneOverride ? toneOverride.pill : base.pill,
           )}
         >
-          <NodeIcon icon={node.icon} kind={node.kind} className="size-3.5 shrink-0" />
+          <NodeIcon icon={node.icon} kind={node.kind} className="size-[18px] shrink-0" />
           <span className="truncate">{node.title}</span>
           <ChangeBadge change={node.change} />
         </span>
