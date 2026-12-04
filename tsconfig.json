@@ -16,6 +16,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
+      "@elk-engine": ["./src/layout/elkBundled.ts"],
       "@/*": ["./src/*"]
     },
     "types": ["vite/client", "node"]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseArchitecture } from "@/model/architecture";
+import { parseDiagram } from "@/model/diagram";
 
 const targetFragments = import.meta.glob<string>("./target/**/*.json", {
   query: "?raw",
@@ -7,9 +7,8 @@ const targetFragments = import.meta.glob<string>("./target/**/*.json", {
   eager: true,
 });
 
-// 数据集的专项断言放在数据目录中，随通用测试运行。
-describe("example target architecture", () => {
-  const target = parseArchitecture(targetFragments);
+describe("example target diagram", () => {
+  const target = parseDiagram(targetFragments);
 
   it("sends notifications only from the order event consumer", () => {
     const callers = [...target.edges.values()]

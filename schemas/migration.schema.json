@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "arch.v1.Migration",
+  "type": "object",
+  "additionalProperties": false,
+  "description": "Migration 是从起点图走向终点图的演进路线，阶段按声明顺序执行。",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选的 JSON Schema 引用地址。"
+    },
+    "title": {
+      "type": "string"
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Phase"
+      }
+    },
+    "baseline": {
+      "type": "string",
+      "description": "起点图目录名。"
+    },
+    "target": {
+      "type": "string",
+      "description": "终点图目录名。"
+    }
+  },
+  "$defs": {
+    "Phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Phase 是演进路线的一个阶段：交付终点图中的变更节点，下线起点图中被替代的节点。",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "交付的终点图节点 ID，容器代表其全部后代；每个新增或改造的叶子节点恰好交付一次。"
+        },
+        "retires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "下线的起点图叶子节点 ID；终点图中不再存在的叶子节点恰好下线一次。"
+        },
+        "exitCriteria": {
+          "type": "string",
+          "description": "阶段验收标准。"
+        }
+      }
+    }
+  }
+}

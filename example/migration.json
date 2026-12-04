@@ -1,4 +1,5 @@
 {
+  "$schema": "../schemas/migration.schema.json",
   "title": "迁移路线",
   "baseline": "current",
   "target": "target",

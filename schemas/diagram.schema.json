@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "arch.v1.Diagram",
+  "type": "object",
+  "additionalProperties": false,
+  "description": "Diagram 是一张交互式结构图，适用于系统架构图、原理图、数据流图与逻辑图。",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选的 JSON Schema 引用地址。"
+    },
+    "title": {
+      "type": "string"
+    },
+    "subtitle": {
+      "type": "string",
+      "description": "副标题或基线说明，如版本信息、核心机制概括。"
+    },
+    "direction": {
+      "$ref": "#/$defs/LayoutDirection",
+      "description": "布局方向，默认自上而下；原理图与流水线推荐自左向右。"
+    },
+    "edgeLabels": {
+      "$ref": "#/$defs/EdgeLabelMode",
+      "description": "默认连线标签显示策略。"
+    },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Repository"
+      },
+      "description": "代码仓库清单，供节点关联源码地址。"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Domain"
+      },
+      "description": "职责领域划分；声明后提供领域总览与单领域下钻视图。"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Note"
+      },
+      "description": "设计要点与批注，点击高亮涉及的节点。"
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Flow"
+      },
+      "description": "核心执行链路或原理演进步骤，支持分步交互高亮。"
+    }
+  },
+  "$defs": {
+    "LayoutDirection": {
+      "type": "string",
+      "enum": [
+        "LAYOUT_DIRECTION_UNSPECIFIED",
+        "LAYOUT_DIRECTION_TOP_DOWN",
+        "LAYOUT_DIRECTION_LEFT_RIGHT"
+      ]
+    },
+    "EdgeLabelMode": {
+      "type": "string",
+      "enum": ["EDGE_LABEL_MODE_UNSPECIFIED", "EDGE_LABEL_MODE_ALWAYS", "EDGE_LABEL_MODE_FOCUS"]
+    },
+    "Repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Repository 是组件源码或部署配置所在的代码仓库。",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "description": "仓库 Web 地址，规划中的仓库可为空。"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
+    },
+    "NodeKind": {
+      "type": "string",
+      "enum": [
+        "NODE_KIND_UNSPECIFIED",
+        "NODE_KIND_ZONE",
+        "NODE_KIND_LAYER",
+        "NODE_KIND_GROUP",
+        "NODE_KIND_SERVICE",
+        "NODE_KIND_STORE",
+        "NODE_KIND_QUEUE",
+        "NODE_KIND_ARTIFACT",
+        "NODE_KIND_EXTERNAL",
+        "NODE_KIND_STEP",
+        "NODE_KIND_DECISION"
+      ]
+    },
+    "Tone": {
+      "type": "string",
+      "enum": [
+        "TONE_UNSPECIFIED",
+        "TONE_PRIMARY",
+        "TONE_INFO",
+        "TONE_SUCCESS",
+        "TONE_WARNING",
+        "TONE_VIOLET",
+        "TONE_DANGER"
+      ]
+    },
+    "Change": {
+      "type": "string",
+      "enum": ["CHANGE_UNSPECIFIED", "CHANGE_ADDED", "CHANGE_REWORKED"]
+    },
+    "Node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string",
+          "description": "所属容器节点 ID，为空表示顶层节点。"
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "简短摘要：职责、技术栈、规格或关键参数。"
+        },
+        "icon": {
+          "type": "string",
+          "description": "图标键：支持品牌名、通用语义名或 Lucide 名称；留空按 kind 自动分配。"
+        },
+        "tone": {
+          "$ref": "#/$defs/Tone",
+          "description": "可选强调色语义。"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "简短属性徽标，如协议、精度、复杂度。"
+        },
+        "description": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string",
+          "description": "来源仓库 ID 与仓库内路径。"
+        },
+        "source": {
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/Change",
+          "description": "相对迁移起点的变化标记。"
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "顶层节点的主轴分区序号，数值小的在前；全为 0 时按连线自动排布。"
+        },
+        "domain": {
+          "type": "string",
+          "description": "所属领域 ID；容器声明由后代继承。"
+        }
+      }
+    },
+    "EdgeKind": {
+      "type": "string",
+      "enum": [
+        "EDGE_KIND_UNSPECIFIED",
+        "EDGE_KIND_CALL",
+        "EDGE_KIND_DATA",
+        "EDGE_KIND_EVENT",
+        "EDGE_KIND_CONFIG",
+        "EDGE_KIND_FEEDBACK"
+      ]
+    },
+    "Edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Edge 由发起方指向目标方。",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "可选唯一 ID；留空时默认生成为 \"source->target\"（同向多边附加序号）。"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind",
+          "description": "连线类型；留空默认视为 EDGE_KIND_CALL。"
+        },
+        "label": {
+          "type": "string",
+          "description": "协议、动作或传输内容摘要。"
+        },
+        "description": {
+          "type": "string"
+        },
+        "bidirectional": {
+          "type": "boolean",
+          "description": "双向通道标记。"
+        }
+      }
+    },
+    "DomainCategory": {
+      "type": "string",
+      "enum": [
+        "DOMAIN_CATEGORY_UNSPECIFIED",
+        "DOMAIN_CATEGORY_CORE",
+        "DOMAIN_CATEGORY_OPTIONAL",
+        "DOMAIN_CATEGORY_DEVELOPMENT"
+      ]
+    },
+    "Domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Domain 是职责归属与视图单元，与容器嵌套层级正交。",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "领域 ID，与节点 ID 互不重复。"
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/DomainCategory"
+        },
+        "expanded": {
+          "type": "boolean",
+          "description": "在总览中以范围框展开展示内部节点。"
+        }
+      }
+    },
+    "Note": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Note 是一条批注或架构要点及其涉及的节点。",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "涉及节点 ID，容器代表其全部后代。"
+        }
+      }
+    },
+    "FlowStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "FlowStep 是链路中的单个步骤。",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "本步骤高亮的节点 ID，容器代表其全部后代。"
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "本步骤高亮的连线 ID（显式 id 或 \"source->target\"）。"
+        }
+      }
+    },
+    "Flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Flow 描述一条核心链路或原理演进流程，由有序步骤组成。",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlowStep"
+          }
+        }
+      }
+    }
+  }
+}

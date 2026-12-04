@@ -3,7 +3,7 @@
     {
       "id": "ns-dev",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "dev",
       "icon": "namespace",
       "description": "测试替身。",
@@ -12,7 +12,7 @@
     {
       "id": "mock-payment",
       "parent": "ns-dev",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "支付模拟器",
       "subtitle": "测试环境",
       "icon": "mock",

@@ -2,17 +2,17 @@ import type { MermaidConfig } from "mermaid";
 
 type Mermaid = typeof import("mermaid")["default"];
 
-/** 单张图的渲染结果：SVG 或错误信息。 */
 export type Rendered = { svg: string; error?: undefined } | { svg?: undefined; error: string };
 
 let loading: Promise<Mermaid> | undefined;
 let sequence = 0;
 
 /**
- * 以站点当前配色依次渲染一组 Mermaid 源码。Mermaid 在首次调用时才加载，其他页面不承担其体积；
- * 配置是全局的，同一批次只初始化一次。
+ * 以站点当前配色依次渲染一组 Mermaid 源码。
+ * 普通站点按需动态加载；单文件构建中若数据集不含示意图，通过别名跳过打包。
  */
 export async function renderMermaid(codes: string[], theme: "light" | "dark"): Promise<Rendered[]> {
+  if (!codes.length) return [];
   loading ??= import("mermaid").then((module) => module.default);
   const [mermaid] = await Promise.all([loading, document.fonts.ready]);
   mermaid.initialize({
@@ -33,10 +33,8 @@ export async function renderMermaid(codes: string[], theme: "light" | "dark"): P
   return results;
 }
 
-/** 图表数据系列依次使用的颜色变量，两种主题下都与卡片底色有足够对比度。 */
 const SERIES = ["primary", "info", "success", "violet", "warning", "ring", "muted-foreground"];
 
-/** 由根元素的 CSS 变量映射 Mermaid base 主题；该主题只识别十六进制颜色。 */
 function palette(theme: "light" | "dark"): MermaidConfig["themeVariables"] {
   const style = getComputedStyle(document.documentElement);
   const color = (name: string) => style.getPropertyValue(`--${name}`).trim();
@@ -62,7 +60,6 @@ function palette(theme: "light" | "dark"): MermaidConfig["themeVariables"] {
     sectionBkgColor2: color("muted"),
     altSectionBkgColor: color("card"),
     taskTextOutsideColor: color("foreground"),
-    // 甘特图关键任务与普通任务共用文字颜色，填充取主色与卡片色的中间色以保证两种主题下的对比度。
     critBkgColor: mix(color("primary"), color("card"), 0.45),
     critBorderColor: color("primary"),
     ...Object.fromEntries(series.map((value, index) => [`pie${index + 1}`, value])),

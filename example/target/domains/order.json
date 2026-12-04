@@ -3,7 +3,7 @@
     {
       "id": "ns-order",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "order",
       "icon": "namespace",
       "description": "订单领域。",
@@ -12,7 +12,7 @@
     {
       "id": "order-service",
       "parent": "ns-order",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "订单服务",
       "subtitle": "下单 · 支付",
       "icon": "springboot",
@@ -24,7 +24,7 @@
     {
       "id": "notifier",
       "parent": "ns-order",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "通知服务",
       "subtitle": "订阅订单事件",
       "icon": "bell",
@@ -38,14 +38,14 @@
     {
       "source": "order-service",
       "target": "catalog-service",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "扣减库存",
       "description": "下单时校验并扣减库存。"
     },
     {
       "source": "order-service",
       "target": "postgres",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "SQL · orders",
       "description": "订单与支付记录。"
     },
@@ -66,21 +66,21 @@
     {
       "source": "notifier",
       "target": "sms",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "短信 API",
       "description": "发送订单通知。"
     },
     {
       "source": "order-service",
       "target": "payment",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "支付 API",
       "description": "创建支付单并查询结果。"
     },
     {
       "source": "order-service",
       "target": "mock-payment",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "测试支付",
       "description": "测试环境以模拟器替代支付网关。"
     },
@@ -101,14 +101,14 @@
     {
       "source": "order-service",
       "target": "otel-collector",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "OTLP",
       "description": "日志与链路。"
     },
     {
       "source": "notifier",
       "target": "otel-collector",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "OTLP",
       "description": "日志与链路。"
     }

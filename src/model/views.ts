@@ -1,42 +1,47 @@
 import { create } from "@bufbuild/protobuf";
-import { EdgeSchema, NodeSchema } from "@/gen/arch/v1/architecture_pb";
+import { EdgeSchema, NodeSchema } from "@/gen/arch/v1/diagram_pb";
 import {
-  type ArchEdge,
-  type ArchitectureModel,
-  type ArchNode,
   ancestors,
+  type DiagramEdge,
+  type DiagramModel,
+  type DiagramNode,
   domainLeaves,
   EdgeKind,
-  edgeId,
   leavesOf,
   NodeKind,
-} from "@/model/architecture";
+} from "@/model/diagram";
 import { groupOverview } from "@/model/overview";
 
 /**
- * 架构图的一个视图。总览按分类组织领域，默认折叠为方框，标记展开的领域以范围框展示具体组件；
- * 领域视图保留部署容器、实际关联的范围组件与折叠的相邻领域，同类跨领域连线合并。
- * 未划分领域的架构图只有一个完整视图。
+ * 结构图的一个视图。总览按分类组织领域，默认折叠为方框，标记 expanded 的领域以范围框展示内部节点；
+ * 领域视图保留容器层级、实际关联组件与折叠的相邻领域，同类跨领域连线合并。
+ * 未划分领域的结构图只有一个完整视图。
  */
 export interface DiagramView {
-  source: ArchitectureModel;
-  /** 展开的领域 ID，总览为空。 */
+  source: DiagramModel;
+  /** 展开的领域 ID，总览或未划分领域时为空。 */
   scope: string;
   /** 视图中的节点与连线，供布局与渲染使用。 */
-  model: ArchitectureModel;
-  /** 视图连线 → 其合并的原始连线。 */
+  model: DiagramModel;
+  /** 视图连线 ID → 其合并的原始连线 ID 列表。 */
   bundles: Map<string, string[]>;
-  /** 原始连线 → 所在的视图连线。 */
+  /** 原始连线 ID → 所在的视图连线 ID。 */
   bundleOf: Map<string, string>;
 }
 
 const MAX_LABEL_TITLES = 3;
 /** 总览按领域对合并连线，类型取耦合最强的一种。 */
-const KIND_STRENGTH = [EdgeKind.SOUTHBOUND, EdgeKind.REQUEST, EdgeKind.EVENT, EdgeKind.CONFIG];
-const views = new WeakMap<ArchitectureModel, Map<string, DiagramView>>();
+const KIND_STRENGTH = [
+  EdgeKind.CALL,
+  EdgeKind.DATA,
+  EdgeKind.EVENT,
+  EdgeKind.FEEDBACK,
+  EdgeKind.CONFIG,
+];
+const views = new WeakMap<DiagramModel, Map<string, DiagramView>>();
 
-/** 同一架构与范围只投影一次，保证布局缓存命中；未知范围回落到总览。 */
-export function viewOf(source: ArchitectureModel, scope: string): DiagramView {
+/** 同一图与范围只投影一次，保证布局缓存命中；未知范围回落到总览。 */
+export function viewOf(source: DiagramModel, scope: string): DiagramView {
   const key = source.domains.has(scope) ? scope : "";
   const cached = views.get(source) ?? new Map<string, DiagramView>();
   views.set(source, cached);
@@ -60,7 +65,7 @@ export function represent(view: DiagramView, leaf: string): string | undefined {
 }
 
 /** 原始节点所在的范围：领域内节点为其领域，未归属的外部系统与跨领域容器为总览。 */
-export function scopeOf(source: ArchitectureModel, id: string): string {
+export function scopeOf(source: DiagramModel, id: string): string {
   if (source.domains.has(id)) return id;
   const domains = new Set(leavesOf(source, id).map((leaf) => source.domainOf.get(leaf) ?? ""));
   return domains.size === 1 ? [...domains][0] : "";
@@ -70,10 +75,11 @@ interface Bundle {
   source: string;
   target: string;
   kind: EdgeKind;
-  edges: ArchEdge[];
+  bidirectional: boolean;
+  edges: DiagramEdge[];
 }
 
-function projectView(source: ArchitectureModel, scope: string): DiagramView {
+function projectView(source: DiagramModel, scope: string): DiagramView {
   const selected = (leaf: string) => !source.domains.size || source.domainOf.get(leaf) === scope;
   const expanded = (leaf: string) =>
     selected(leaf) || !!source.domains.get(source.domainOf.get(leaf) ?? "")?.expanded;
@@ -93,8 +99,15 @@ function projectView(source: ArchitectureModel, scope: string): DiagramView {
         : overview
           ? pair
           : `${pair}:${EdgeKind[edge.kind]}`;
-    const bundle = bundles.get(key) ?? { source: from, target: to, kind: edge.kind, edges: [] };
+    const bundle = bundles.get(key) ?? {
+      source: from,
+      target: to,
+      kind: edge.kind,
+      bidirectional: edge.bidirectional,
+      edges: [],
+    };
     bundle.edges.push(edge);
+    bundle.bidirectional = bundle.bidirectional || edge.bidirectional;
     bundle.kind =
       KIND_STRENGTH.find((kind) => kind === bundle.kind || kind === edge.kind) ?? edge.kind;
     bundles.set(key, bundle);
@@ -117,7 +130,7 @@ function projectView(source: ArchitectureModel, scope: string): DiagramView {
       return parent ? [...ancestors(source, parent).map((node) => node.id), parent] : [];
     }),
   );
-  const projected = new Map<string, ArchNode>();
+  const projected = new Map<string, DiagramNode>();
   for (const node of source.nodes.values()) {
     if (source.children.has(node.id)) {
       if (framed.has(node.id)) projected.set(node.id, node);
@@ -127,21 +140,23 @@ function projectView(source: ArchitectureModel, scope: string): DiagramView {
     if (visible.has(id) && !projected.has(id)) {
       const frame = boxes.get(frameOf(id) ?? "");
       if (frame) projected.set(frame.id, frame);
-      projected.set(id, frame ? { ...node, parent: frame.id, tier: 0 } : (boxes.get(id) ?? node));
+      projected.set(id, frame ? { ...node, parent: frame.id } : (boxes.get(id) ?? node));
     }
   }
   const nodes = overview ? groupOverview(source, projected) : projected;
 
-  const children = new Map<string, ArchNode[]>();
+  const children = new Map<string, DiagramNode[]>();
   for (const node of nodes.values())
     if (node.parent) children.set(node.parent, [...(children.get(node.parent) ?? []), node]);
   const edges = new Map(
-    [...bundles].map(([key, bundle]): [string, ArchEdge] => [
+    [...bundles].map(([key, bundle]): [string, DiagramEdge] => [
       key,
-      source.edges.has(key) ? bundle.edges[0] : bundleEdge(source, bundle),
+      source.edges.has(key) ? bundle.edges[0] : bundleEdge(source, key, bundle),
     ]),
   );
-  const members = new Map([...bundles].map(([key, bundle]) => [key, bundle.edges.map(edgeId)]));
+  const members = new Map(
+    [...bundles].map(([key, bundle]) => [key, bundle.edges.map((e) => e.id)]),
+  );
   return {
     source,
     scope,
@@ -151,8 +166,7 @@ function projectView(source: ArchitectureModel, scope: string): DiagramView {
   };
 }
 
-/** 领域详情保留全部组件的最近公共容器；总览按领域分类分组，分层取顶层节点的最小 tier。 */
-function domainBox(source: ArchitectureModel, id: string, overview: boolean): ArchNode {
+function domainBox(source: DiagramModel, id: string, overview: boolean): DiagramNode {
   const domain = source.domains.get(id);
   const leaves = domainLeaves(source, id);
   const chains = leaves.map((leaf) => ancestors(source, leaf));
@@ -162,20 +176,21 @@ function domainBox(source: ArchitectureModel, id: string, overview: boolean): Ar
   const tiers = chains.map(
     (chain, index) => (chain[0] ?? source.nodes.get(leaves[index]))?.tier ?? 0,
   );
+  const ownContainer = parent?.domain === id ? parent : undefined;
   return create(NodeSchema, {
     id,
-    kind: overview && domain?.expanded ? NodeKind.GROUP : NodeKind.COMPONENT,
+    kind: overview && domain?.expanded ? (ownContainer?.kind ?? NodeKind.GROUP) : NodeKind.SERVICE,
     parent: overview ? "" : parent?.id,
     title: domain?.title,
     subtitle: domain?.subtitle,
     icon: domain?.icon,
+    tone: overview && domain?.expanded ? ownContainer?.tone : undefined,
     description: domain?.description,
     tier: Math.min(...tiers),
   });
 }
 
-/** 合并连线：单条沿用原标签，多条列出折叠一侧的组件。 */
-function bundleEdge(source: ArchitectureModel, bundle: Bundle): ArchEdge {
+function bundleEdge(source: DiagramModel, id: string, bundle: Bundle): DiagramEdge {
   const [first] = bundle.edges;
   const collapsedTarget = first.target !== bundle.target;
   const titles = [
@@ -190,12 +205,14 @@ function bundleEdge(source: ArchitectureModel, bundle: Bundle): ArchEdge {
     bundle.edges.length === 1
       ? first.label
       : titles.length > MAX_LABEL_TITLES
-        ? `${titles.slice(0, MAX_LABEL_TITLES).join(" · ")} 等 ${titles.length} 个`
+        ? `${titles.slice(0, MAX_LABEL_TITLES).join(" · ")} 等 ${titles.length} 项`
         : titles.join(" · ");
   return create(EdgeSchema, {
+    id,
     source: bundle.source,
     target: bundle.target,
     kind: bundle.kind,
     label,
+    bidirectional: bundle.bidirectional,
   });
 }

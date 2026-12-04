@@ -1,6 +1,8 @@
 {
+  "$schema": "../../schemas/diagram.schema.json",
   "title": "目标架构",
-  "baseline": "示例商城 · 按领域拆分",
+  "subtitle": "示例商城 · 按领域拆分",
+  "direction": "LAYOUT_DIRECTION_TOP_DOWN",
   "repositories": [
     {
       "id": "shop-web",
@@ -89,12 +91,12 @@
       "kind": "NODE_KIND_EXTERNAL",
       "title": "运营人员",
       "subtitle": "运营后台 · 看板",
-      "icon": "user",
+      "icon": "users",
       "description": "维护商品、处理订单并查看看板。"
     },
     {
       "id": "cluster",
-      "kind": "NODE_KIND_CLUSTER",
+      "kind": "NODE_KIND_ZONE",
       "title": "K3s 集群",
       "subtitle": "三节点",
       "icon": "k3s",
@@ -124,14 +126,14 @@
     {
       "source": "customer",
       "target": "traefik",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "HTTPS",
       "description": "访问商城与下单。"
     },
     {
       "source": "operator",
       "target": "traefik",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "HTTPS",
       "description": "访问运营后台与看板。"
     }

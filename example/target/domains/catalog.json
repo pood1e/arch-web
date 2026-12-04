@@ -3,7 +3,7 @@
     {
       "id": "ns-catalog",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "catalog",
       "icon": "namespace",
       "description": "商品领域。",
@@ -12,7 +12,7 @@
     {
       "id": "catalog-service",
       "parent": "ns-catalog",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "商品服务",
       "subtitle": "商品 · 库存",
       "icon": "springboot",
@@ -26,14 +26,14 @@
     {
       "source": "catalog-service",
       "target": "postgres",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "SQL · catalog",
       "description": "商品与库存。"
     },
     {
       "source": "catalog-service",
       "target": "valkey",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "商品缓存",
       "description": "热门商品读缓存。"
     },
@@ -47,7 +47,7 @@
     {
       "source": "catalog-service",
       "target": "otel-collector",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "OTLP",
       "description": "日志与链路。"
     }

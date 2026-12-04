@@ -1,162 +1,55 @@
-import {
-  Activity,
-  Antenna,
-  Archive,
-  BadgeCheck,
-  BellRing,
-  Bot,
-  Boxes,
-  BrainCircuit,
-  Building2,
-  ChartLine,
-  ClipboardList,
-  Combine,
-  Cpu,
-  DatabaseZap,
-  DoorOpen,
-  Download,
-  FileCode2,
-  FileCog,
-  FileSearch,
-  FlaskConical,
-  FolderTree,
-  GitPullRequestArrow,
-  HardDrive,
-  HeartPulse,
-  Highlighter,
-  KeyRound,
-  Layers,
-  LibraryBig,
-  ListChecks,
-  ListTree,
-  type LucideIcon,
-  Map as MapIcon,
-  MessagesSquare,
-  Network,
-  Plug,
-  Radar,
-  RadioTower,
-  Rocket,
-  Router,
-  ScanSearch,
-  ScrollText,
-  Send,
-  Server,
-  ServerCog,
-  ShieldCheck,
-  Siren,
-  Telescope,
-  TestTubes,
-  UserRound,
-  Warehouse,
-  Waypoints,
-  Zap,
-} from "lucide-react";
-import {
-  type SimpleIcon,
-  siFluentbit,
-  siGitlab,
-  siGrafana,
-  siK3s,
-  siKeycloak,
-  siKubernetes,
-  siModelcontextprotocol,
-  siNatsdotio,
-  siNginx,
-  siNvidia,
-  siOpentelemetry,
-  siPostgresql,
-  siPrometheus,
-  siRedis,
-  siSpringboot,
-  siTemporal,
-  siTraefikproxy,
-  siVictoriametrics,
-  siVuedotjs,
-} from "simple-icons";
+import { Box, type LucideIcon } from "lucide-react";
+import type { SimpleIcon } from "simple-icons";
+import { NodeKind } from "@/gen/arch/v1/diagram_pb";
 import { type AssetIcon, BRAND_ICONS } from "@/lib/brandAssets";
+import { GLYPHS, KIND_DEFAULT_ICON } from "@/lib/glyphs";
+import { SIMPLE_BRANDS } from "@/lib/simpleBrands";
 
 export type IconDefinition = AssetIcon | { brand: SimpleIcon } | { glyph: LucideIcon };
 
+/** 官方彩色资产优先于单色 SimpleIcon，均优先于通用语义图标。 */
 export const ICONS: Record<string, IconDefinition> = {
+  ...Object.fromEntries(Object.entries(GLYPHS).map(([k, glyph]) => [k, { glyph }])),
+  ...Object.fromEntries(Object.entries(SIMPLE_BRANDS).map(([k, brand]) => [k, { brand }])),
   ...BRAND_ICONS,
-  fluentbit: { brand: siFluentbit },
-  gitlab: { brand: siGitlab },
-  grafana: { brand: siGrafana },
-  k3s: { brand: siK3s },
-  keycloak: { brand: siKeycloak },
-  kubernetes: { brand: siKubernetes },
-  mcp: { brand: siModelcontextprotocol },
-  nats: { brand: siNatsdotio },
-  nginx: { brand: siNginx },
-  nvidia: { brand: siNvidia },
-  opentelemetry: { brand: siOpentelemetry },
-  postgresql: { brand: siPostgresql },
-  prometheus: { brand: siPrometheus },
-  redis: { brand: siRedis },
-  springboot: { brand: siSpringboot },
-  temporal: { brand: siTemporal },
-  traefik: { brand: siTraefikproxy },
-  victoriametrics: { brand: siVictoriametrics },
-  vue: { brand: siVuedotjs },
-  annotate: { glyph: Highlighter },
-  antenna: { glyph: Antenna },
-  api: { glyph: Waypoints },
-  archive: { glyph: Archive },
-  bell: { glyph: BellRing },
-  bot: { glyph: Bot },
-  building: { glyph: Building2 },
-  catalog: { glyph: LibraryBig },
-  cert: { glyph: BadgeCheck },
-  change: { glyph: GitPullRequestArrow },
-  chart: { glyph: ChartLine },
-  combine: { glyph: Combine },
-  config: { glyph: FileCog },
-  "database-zap": { glyph: DatabaseZap },
-  dhcp: { glyph: Router },
-  download: { glyph: Download },
-  entry: { glyph: DoorOpen },
-  evidence: { glyph: FileSearch },
-  flask: { glyph: FlaskConical },
-  group: { glyph: Boxes },
-  heartbeat: { glyph: HeartPulse },
-  inventory: { glyph: ListTree },
-  key: { glyph: KeyRound },
-  layers: { glyph: Layers },
-  logs: { glyph: ScrollText },
-  map: { glyph: MapIcon },
-  message: { glyph: MessagesSquare },
-  mock: { glyph: TestTubes },
-  model: { glyph: BrainCircuit },
-  namespace: { glyph: FolderTree },
-  platform: { glyph: ServerCog },
-  plug: { glyph: Plug },
-  radar: { glyph: Radar },
-  "radio-tower": { glyph: RadioTower },
-  resolver: { glyph: ScanSearch },
-  rocket: { glyph: Rocket },
-  rules: { glyph: FileCode2 },
-  send: { glyph: Send },
-  server: { glyph: Server },
-  "shield-check": { glyph: ShieldCheck },
-  simulator: { glyph: Cpu },
-  siren: { glyph: Siren },
-  storage: { glyph: HardDrive },
-  switch: { glyph: Network },
-  telescope: { glyph: Telescope },
-  test: { glyph: ListChecks },
-  ticket: { glyph: ClipboardList },
-  trace: { glyph: Activity },
-  user: { glyph: UserRound },
-  warehouse: { glyph: Warehouse },
-  zap: { glyph: Zap },
 };
 
-/** 品牌色相对亮度过低，在深色画布上需改用前景色。 */
-export function isDarkBrand(icon: SimpleIcon): boolean {
+/** 规范化图标键并解析定义；未指定或未命中时按节点类型提供语义默认图标。 */
+export function resolveIcon(icon?: string, kind: NodeKind = NodeKind.UNSPECIFIED): IconDefinition {
+  const key = icon
+    ?.trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-");
+  if (key && key in ICONS) return ICONS[key];
+  return { glyph: KIND_DEFAULT_ICON[kind] ?? Box };
+}
+
+export function isBrandIcon(definition: IconDefinition): boolean {
+  return "asset" in definition || "brand" in definition;
+}
+
+function relativeLuminance(hex: string): number {
   const [r, g, b] = [0, 2, 4].map((offset) => {
-    const channel = Number.parseInt(icon.hex.slice(offset, offset + 2), 16) / 255;
+    const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.12;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 品牌色相对亮度过低时在深色主题下改用前景色以保证可读性。 */
+export function isDarkBrand(icon: SimpleIcon): boolean {
+  return relativeLuminance(icon.hex) < 0.14;
+}
+
+/** 品牌色相对亮度过高（如亮黄 / 浅青）时在浅色底面上需要深色底板衬托。 */
+export function isLightBrand(icon: SimpleIcon): boolean {
+  return relativeLuminance(icon.hex) > 0.55;
+}
+
+export function iconNeedsLightBacking(definition: IconDefinition): boolean {
+  return "asset" in definition && Boolean(definition.asset.lightBackground);
+}
+
+export function iconNeedsDarkBacking(definition: IconDefinition): boolean {
+  return "brand" in definition && isLightBrand(definition.brand);
 }

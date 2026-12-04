@@ -1,5 +1,6 @@
 import { fromJsonString } from "@bufbuild/protobuf";
 import { type Explainer, ExplainerSchema } from "@/gen/arch/v1/explainer_pb";
+import { stripJsonSchema } from "@/model/json";
 
 export interface FigureModel {
   /** 源文件名去掉扩展名，用于 URL 定位。 */
@@ -55,7 +56,7 @@ function parseManifest(manifests: Readonly<Record<string, string>>): Explainer {
   if (paths.length !== 1)
     throw new Error(`示意图数据无效：目录中须恰有一个清单，实际为 ${paths.length} 个`);
   try {
-    return fromJsonString(ExplainerSchema, manifests[paths[0]]);
+    return fromJsonString(ExplainerSchema, stripJsonSchema(manifests[paths[0]]));
   } catch (error) {
     throw new Error(
       `示意图数据无效：${paths[0]}：${error instanceof Error ? error.message : error}`,

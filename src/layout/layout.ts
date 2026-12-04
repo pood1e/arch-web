@@ -1,112 +1,156 @@
+import { runElk } from "@elk-engine";
 import type { XYPosition } from "@xyflow/react";
-import ELK, { type ElkNode, type ElkPort } from "elkjs/lib/elk-api.js";
-import elkWorkerUrl from "elkjs/lib/elk-worker.min.js?url";
-import { FRAME_PADDING, frameHeader, type Geometry, LEAF_SIZE, type Rect } from "@/layout/geometry";
+import type { ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api.js";
+import {
+  FRAME_PADDING,
+  frameHeader,
+  type Geometry,
+  measureLeaf,
+  type Rect,
+} from "@/layout/geometry";
 import type { LayoutHints } from "@/layout/hints";
 import { routeEdges } from "@/layout/routes";
-import type { ArchitectureModel, ArchNode } from "@/model/architecture";
+import { Change, type DiagramNode, LayoutDirection } from "@/model/diagram";
+import { type DiagramView, isDomainBox } from "@/model/views";
 
-const LAYOUT_OPTIONS = {
-  "elk.algorithm": "layered",
-  "elk.direction": "DOWN",
-  "elk.hierarchyHandling": "INCLUDE_CHILDREN",
-  "elk.edgeRouting": "ORTHOGONAL",
-  "elk.spacing.nodeNode": "24",
-  "elk.layered.spacing.nodeNodeBetweenLayers": "40",
-  "elk.layered.spacing.edgeNodeBetweenLayers": "8",
-  "elk.layered.spacing.edgeEdgeBetweenLayers": "4",
-  "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-  // 按调用条数加权贪心打破环路：调用越多的方向越优先朝下，调用方排在被调用方之上。
-  "elk.layered.cycleBreaking.strategy": "GREEDY",
-};
+function baseLayoutOptions(direction: LayoutDirection) {
+  const horizontal = direction === LayoutDirection.LEFT_RIGHT;
+  return {
+    "elk.algorithm": "layered",
+    "elk.direction": horizontal ? "RIGHT" : "DOWN",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "elk.edgeRouting": "ORTHOGONAL",
+    "elk.spacing.nodeNode": horizontal ? "26" : "24",
+    "elk.layered.spacing.nodeNodeBetweenLayers": horizontal ? "84" : "46",
+    "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+    "elk.layered.spacing.edgeEdgeBetweenLayers": "6",
+    "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+    "elk.layered.cycleBreaking.strategy": "GREEDY",
+    "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
+  };
+}
 
 /**
- * 在 ELK Web Worker 中执行分层布局，嵌套容器与跨层级连线一并参与排布；
- * 服务调用与设备南向决定上下次序，异步事件与配置加载不参与定向。
+ * 使用 ELK 分层算法排布嵌套容器与节点端口，支持自上而下与自左向右两种方向；
+ * 由 ports 均匀错开多边锚点，再经 routeEdges 生成流畅的贝塞尔曲线。
  */
-export async function layoutArchitecture(
-  model: ArchitectureModel,
+export async function layoutDiagram(
+  view: DiagramView,
   { partitions, callWeights }: LayoutHints,
+  direction: LayoutDirection = view.model.direction,
 ): Promise<Geometry> {
+  const { model } = view;
+  const resolvedDir =
+    direction === LayoutDirection.UNSPECIFIED ? LayoutDirection.TOP_DOWN : direction;
+  const horizontal = resolvedDir === LayoutDirection.LEFT_RIGHT;
+
+  const rootOf = (id: string): string => {
+    let cur = model.nodes.get(id);
+    while (cur?.parent) cur = model.nodes.get(cur.parent);
+    return cur?.id ?? id;
+  };
+  const partitioned = partitions.size > 0;
+  const isPeerContainerEdge = (source: string, target: string) => {
+    if (!partitioned) return false;
+    const srcRoot = rootOf(source);
+    const dstRoot = rootOf(target);
+    return (
+      srcRoot !== dstRoot &&
+      model.children.has(srcRoot) &&
+      model.children.has(dstRoot) &&
+      (partitions.get(srcRoot) ?? 0) === (partitions.get(dstRoot) ?? 0)
+    );
+  };
+
   const ports = new Map<string, ElkPort[]>();
-  const addPort = (nodeId: string, portId: string, side: "NORTH" | "SOUTH") =>
+  const addPort = (nodeId: string, portId: string, side: "NORTH" | "SOUTH" | "EAST" | "WEST") =>
     ports.set(nodeId, [
       ...(ports.get(nodeId) ?? []),
       { id: portId, width: 0, height: 0, layoutOptions: { "elk.port.side": side } },
     ]);
+
+  const elkEdges: ElkExtendedEdge[] = [];
   for (const [id, edge] of model.edges) {
-    addPort(edge.source, `${id}:source`, "SOUTH");
-    addPort(edge.target, `${id}:target`, "NORTH");
+    // 同分区并列容器之间的横向耦合不参与主轴分层约束，避免把同层容器压到下一层。
+    if (isPeerContainerEdge(edge.source, edge.target)) continue;
+    addPort(edge.source, `${id}:source`, horizontal ? "EAST" : "SOUTH");
+    addPort(edge.target, `${id}:target`, horizontal ? "WEST" : "NORTH");
+    const calls = callWeights.get(id) ?? 0;
+    const srcPart = partitioned ? (partitions.get(rootOf(edge.source)) ?? 0) : undefined;
+    const dstPart = partitioned ? (partitions.get(rootOf(edge.target)) ?? 0) : undefined;
+    // 跨层回指边（如下层回调上层认证/诊断）不赋予正向分层权重，防止破坏架构分层。
+    const upward = srcPart !== undefined && dstPart !== undefined && srcPart > dstPart;
+    elkEdges.push({
+      id,
+      sources: [`${id}:source`],
+      targets: [`${id}:target`],
+      layoutOptions: {
+        "elk.layered.priority.direction": String(upward ? 0 : calls * 10),
+        "elk.layered.priority.shortness": String(calls),
+      },
+    });
   }
 
-  const declare = (node: ArchNode): ElkNode => {
+  const declare = (node: DiagramNode, partition?: number): ElkNode => {
     const children = model.children.get(node.id);
-    if (!children)
+    if (!children) {
+      const size = measureLeaf(node, {
+        hasDomainBadge: isDomainBox(view, node.id),
+        hasChangeBadge: node.change !== Change.UNSPECIFIED,
+      });
       return {
         id: node.id,
-        ...LEAF_SIZE,
+        ...size,
         ports: ports.get(node.id),
-        layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
+        layoutOptions: {
+          "elk.portConstraints": "FIXED_SIDE",
+          ...(partition !== undefined ? { "elk.partitioning.partition": String(partition) } : {}),
+        },
       };
+    }
     return {
       id: node.id,
-      children: children.map(declare),
+      children: children.map((child) => declare(child)),
       layoutOptions: {
         "elk.padding": `[top=${frameHeader(node)},left=${FRAME_PADDING},bottom=${FRAME_PADDING},right=${FRAME_PADDING}]`,
+        ...(partition !== undefined ? { "elk.partitioning.partition": String(partition) } : {}),
       },
     };
   };
 
-  // 分区只约束根层：总览按 tier，领域视图按与本领域的调用方向；嵌套容器仍按连线分层。
   const roots = [...model.nodes.values()].filter((node) => !node.parent);
-  const partitioned = partitions.size > 0;
-  const elk = new ELK({ workerUrl: elkWorkerUrl, defaultLayoutOptions: LAYOUT_OPTIONS });
-  try {
-    const result = await elk.layout({
+  const declaredRoots = roots.map((node) =>
+    declare(node, partitioned ? (partitions.get(node.id) ?? 0) : undefined),
+  );
+  const result = await runElk(
+    {
       id: "root",
-      children: roots.map((node) => {
-        const declared = declare(node);
-        if (partitioned)
-          declared.layoutOptions = {
-            ...declared.layoutOptions,
-            "elk.partitioning.partition": String(partitions.get(node.id) ?? 0),
-          };
-        return declared;
-      }),
-      edges: [...model.edges.keys()].map((id) => {
-        const calls = callWeights.get(id) ?? 0;
-        return {
-          id,
-          sources: [`${id}:source`],
-          targets: [`${id}:target`],
-          layoutOptions: {
-            "elk.layered.priority.direction": String(calls * 10),
-            "elk.layered.priority.shortness": String(calls),
-          },
-        };
-      }),
+      children: declaredRoots,
+      edges: elkEdges,
       layoutOptions: {
         "elk.padding": "[top=32,left=32,bottom=32,right=32]",
         ...(partitioned ? { "elk.partitioning.activate": "true" } : {}),
       },
-    });
-    const boxes = new Map<string, Rect>();
-    const endpoints = new Map<string, XYPosition>();
-    const flatten = (node: ElkNode, origin: XYPosition) => {
-      const box = {
-        x: origin.x + (node.x ?? 0),
-        y: origin.y + (node.y ?? 0),
-        width: node.width ?? 0,
-        height: node.height ?? 0,
-      };
-      boxes.set(node.id, box);
-      for (const port of node.ports ?? [])
-        endpoints.set(port.id, { x: box.x + (port.x ?? 0), y: box.y + (port.y ?? 0) });
-      for (const child of node.children ?? []) flatten(child, box);
+    },
+    baseLayoutOptions(resolvedDir),
+  );
+
+  const boxes = new Map<string, Rect>();
+  const endpoints = new Map<string, XYPosition>();
+  const flatten = (node: ElkNode, origin: XYPosition) => {
+    const box = {
+      x: origin.x + (node.x ?? 0),
+      y: origin.y + (node.y ?? 0),
+      width: node.width ?? 0,
+      height: node.height ?? 0,
     };
-    for (const node of result.children ?? []) flatten(node, { x: 0, y: 0 });
-    return { boxes, ...routeEdges(model, boxes, endpoints) };
-  } finally {
-    elk.terminateWorker();
-  }
+    boxes.set(node.id, box);
+    for (const port of node.ports ?? []) {
+      endpoints.set(port.id, { x: box.x + (port.x ?? 0), y: box.y + (port.y ?? 0) });
+    }
+    for (const child of node.children ?? []) flatten(child, box);
+  };
+  for (const node of result.children ?? []) flatten(node, { x: 0, y: 0 });
+
+  return { boxes, ...routeEdges(model, boxes, endpoints, resolvedDir) };
 }

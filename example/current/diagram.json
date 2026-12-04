@@ -1,6 +1,8 @@
 {
+  "$schema": "../../schemas/diagram.schema.json",
   "title": "现状架构",
-  "baseline": "示例商城 · 单体与集中日志",
+  "subtitle": "示例商城 · 单体与集中日志",
+  "direction": "LAYOUT_DIRECTION_TOP_DOWN",
   "repositories": [
     {
       "id": "shop-web",
@@ -35,12 +37,12 @@
       "kind": "NODE_KIND_EXTERNAL",
       "title": "运营人员",
       "subtitle": "运营后台 · 看板",
-      "icon": "user",
+      "icon": "users",
       "description": "维护商品、处理订单并查看看板。"
     },
     {
       "id": "cluster",
-      "kind": "NODE_KIND_CLUSTER",
+      "kind": "NODE_KIND_ZONE",
       "title": "K3s 集群",
       "subtitle": "三节点",
       "icon": "k3s",
@@ -50,7 +52,7 @@
     {
       "id": "ns-shop",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "shop",
       "icon": "namespace",
       "description": "商城应用。"
@@ -58,7 +60,7 @@
     {
       "id": "nginx",
       "parent": "ns-shop",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "Nginx",
       "subtitle": "入口 · TLS",
       "icon": "nginx",
@@ -68,19 +70,19 @@
     },
     {
       "id": "web",
-      "kind": "NODE_KIND_COMPONENT",
+      "parent": "ns-shop",
+      "kind": "NODE_KIND_SERVICE",
       "title": "商城前端",
       "subtitle": "Vue · 单页应用",
       "icon": "vue",
       "repository": "shop-web",
       "source": "src",
-      "description": "顾客端与运营后台共用的单页应用。",
-      "parent": "ns-shop"
+      "description": "顾客端与运营后台共用的单页应用。"
     },
     {
       "id": "monolith",
       "parent": "ns-shop",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "商城单体",
       "subtitle": "Spring Boot · 商品 / 订单 / 通知",
       "icon": "springboot",
@@ -102,7 +104,7 @@
     {
       "id": "ns-data",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "data",
       "icon": "namespace",
       "description": "有状态中间件。"
@@ -110,7 +112,7 @@
     {
       "id": "postgres",
       "parent": "ns-data",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_STORE",
       "title": "PostgreSQL",
       "subtitle": "单库 shop",
       "icon": "postgresql",
@@ -121,7 +123,7 @@
     {
       "id": "redis",
       "parent": "ns-data",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_STORE",
       "title": "Redis",
       "subtitle": "会话 · 缓存",
       "icon": "redis",
@@ -132,7 +134,7 @@
     {
       "id": "ns-logging",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "logging",
       "icon": "namespace",
       "description": "日志采集与检索。"
@@ -140,7 +142,7 @@
     {
       "id": "fluent-bit",
       "parent": "ns-logging",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "Fluent Bit",
       "subtitle": "DaemonSet",
       "icon": "fluentbit",
@@ -150,19 +152,19 @@
     },
     {
       "id": "loki",
-      "kind": "NODE_KIND_COMPONENT",
+      "parent": "ns-logging",
+      "kind": "NODE_KIND_STORE",
       "title": "Loki",
       "subtitle": "日志存储",
       "icon": "loki",
       "repository": "shop-deploy",
       "source": "observability/loki",
-      "description": "按标签索引并保存日志。",
-      "parent": "ns-logging"
+      "description": "按标签索引并保存日志。"
     },
     {
       "id": "grafana",
       "parent": "ns-logging",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "Grafana",
       "subtitle": "日志检索",
       "icon": "grafana",
@@ -193,35 +195,35 @@
     {
       "source": "customer",
       "target": "nginx",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "HTTPS",
       "description": "访问商城与下单。"
     },
     {
       "source": "operator",
       "target": "nginx",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "HTTPS",
       "description": "访问运营后台与看板。"
     },
     {
       "source": "nginx",
       "target": "web",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "静态资源",
       "description": "/ 下的前端资源。"
     },
     {
       "source": "nginx",
       "target": "monolith",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "/api",
       "description": "全部业务 API。"
     },
     {
       "source": "nginx",
       "target": "grafana",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "/grafana",
       "description": "日志看板。"
     },
@@ -235,42 +237,42 @@
     {
       "source": "monolith",
       "target": "postgres",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "SQL",
       "description": "商品与订单数据。"
     },
     {
       "source": "monolith",
       "target": "redis",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "会话 · 缓存",
       "description": "登录会话与商品缓存。"
     },
     {
       "source": "monolith",
       "target": "payment",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "支付 API",
       "description": "创建支付单并查询结果。"
     },
     {
       "source": "monolith",
       "target": "sms",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_CALL",
       "label": "短信 API",
       "description": "下单后同步发送通知，短信超时会拖慢下单。"
     },
     {
       "source": "fluent-bit",
       "target": "loki",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "推送日志",
       "description": "按命名空间与应用打标签。"
     },
     {
       "source": "grafana",
       "target": "loki",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "LogQL",
       "description": "检索日志。"
     }

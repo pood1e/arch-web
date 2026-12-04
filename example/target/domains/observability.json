@@ -3,7 +3,7 @@
     {
       "id": "ns-observability",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "observability",
       "icon": "namespace",
       "description": "日志与链路。",
@@ -12,7 +12,7 @@
     {
       "id": "otel-collector",
       "parent": "ns-observability",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "OpenTelemetry Collector",
       "subtitle": "OTLP 接收",
       "icon": "opentelemetry",
@@ -23,19 +23,19 @@
     },
     {
       "id": "loki",
-      "kind": "NODE_KIND_COMPONENT",
+      "parent": "ns-observability",
+      "kind": "NODE_KIND_STORE",
       "title": "Loki",
       "subtitle": "日志存储",
       "icon": "loki",
       "repository": "shop-deploy",
       "source": "observability/loki",
-      "description": "按标签索引并保存日志。",
-      "parent": "ns-observability"
+      "description": "按标签索引并保存日志。"
     },
     {
       "id": "tempo",
       "parent": "ns-observability",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_STORE",
       "title": "Tempo",
       "subtitle": "链路存储",
       "icon": "tempo",
@@ -47,7 +47,7 @@
     {
       "id": "grafana",
       "parent": "ns-observability",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_SERVICE",
       "title": "Grafana",
       "subtitle": "日志 · 链路",
       "icon": "grafana",
@@ -61,28 +61,28 @@
     {
       "source": "otel-collector",
       "target": "loki",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "日志",
       "description": "写入日志。"
     },
     {
       "source": "otel-collector",
       "target": "tempo",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "链路",
       "description": "写入链路。"
     },
     {
       "source": "grafana",
       "target": "loki",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "LogQL",
       "description": "检索日志。"
     },
     {
       "source": "grafana",
       "target": "tempo",
-      "kind": "EDGE_KIND_REQUEST",
+      "kind": "EDGE_KIND_DATA",
       "label": "TraceQL",
       "description": "检索链路。"
     }

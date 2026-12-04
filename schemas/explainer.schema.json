@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "arch.v1.Explainer",
+  "type": "object",
+  "additionalProperties": false,
+  "description": "Explainer 是一组按顺序排列的 Mermaid 示意图，说明流程、时序、状态或量化指标。",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "可选的 JSON Schema 引用地址。"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Figure"
+      }
+    }
+  },
+  "$defs": {
+    "Figure": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Figure 是一张 Mermaid 示意图及其说明。",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "同目录下的 Mermaid 源文件名，如 lifecycle.mmd；去掉扩展名作为 URL 定位 ID。"
+        }
+      }
+    }
+  }
+}

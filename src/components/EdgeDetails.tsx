@@ -10,7 +10,6 @@ interface EdgeDetailsProps {
   onFocus: (focus: Focus) => void;
 }
 
-/** 单条连线展示原始说明；合并连线列出其包含的原始连线。 */
 export function EdgeDetails({ view, id, onFocus }: EdgeDetailsProps) {
   const raw = view.bundles.get(id) ?? (view.source.edges.has(id) ? [id] : []);
   if (raw.length === 1) return <RawEdgeDetails view={view} id={raw[0]} onFocus={onFocus} />;
@@ -26,7 +25,7 @@ export function EdgeDetails({ view, id, onFocus }: EdgeDetailsProps) {
         {title(edge.source)} → {title(edge.target)}
       </h2>
       <p className="mt-1 text-muted-foreground">合并 {raw.length} 条连线</p>
-      <Section title="包含">
+      <Section title="包含连线">
         {raw.flatMap((rawId) => {
           const member = view.source.edges.get(rawId);
           if (!member) return [];
@@ -45,7 +44,9 @@ export function EdgeDetails({ view, id, onFocus }: EdgeDetailsProps) {
                 <span className="block font-medium">
                   {title(member.source)} → {title(member.target)}
                 </span>
-                <span className="block text-[12px] text-muted-foreground">{member.label}</span>
+                {member.label && (
+                  <span className="block text-[12px] text-muted-foreground">{member.label}</span>
+                )}
               </span>
             </button>
           );
@@ -54,7 +55,7 @@ export function EdgeDetails({ view, id, onFocus }: EdgeDetailsProps) {
       <Section title="发起方">
         <NodeButton view={view} id={edge.source} onFocus={onFocus} />
       </Section>
-      <Section title="被访问方">
+      <Section title="目标方">
         <NodeButton view={view} id={edge.target} onFocus={onFocus} />
       </Section>
     </>
@@ -66,15 +67,20 @@ function RawEdgeDetails({ view, id, onFocus }: EdgeDetailsProps) {
   if (!edge) return null;
   return (
     <>
-      <div className="pr-8">
+      <div className="flex flex-wrap gap-1.5 pr-8">
         <Badge color={edgeColor(edge.kind)}>{EDGE_KIND_LABELS[edge.kind]}</Badge>
+        {edge.bidirectional && <Badge>双向通道</Badge>}
       </div>
-      <h2 className="mt-2 font-semibold text-[15px]">{edge.label}</h2>
-      <p className="mt-2 text-foreground/90 leading-relaxed">{edge.description}</p>
+      <h2 className="mt-2 font-semibold text-[15px]">
+        {edge.label || `${nodeOf(view, edge.source)?.title} → ${nodeOf(view, edge.target)?.title}`}
+      </h2>
+      {edge.description && (
+        <p className="mt-2 text-foreground/90 leading-relaxed">{edge.description}</p>
+      )}
       <Section title="发起方">
         <NodeButton view={view} id={edge.source} onFocus={onFocus} />
       </Section>
-      <Section title="被访问方">
+      <Section title="目标方">
         <NodeButton view={view} id={edge.target} onFocus={onFocus} />
       </Section>
     </>

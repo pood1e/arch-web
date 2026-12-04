@@ -1,13 +1,21 @@
 {
   "name": "arch-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "arch-web": "./scripts/arch-cli.mjs"
+  },
   "scripts": {
     "generate": "buf generate",
+    "schema": "node scripts/generate-schemas.mjs",
     "dev": "npm run generate && vite --host 127.0.0.1",
     "build": "npm run generate && tsc --noEmit && vite build",
+    "build:html": "npm run generate && node scripts/arch-cli.mjs export",
+    "check": "npm run generate && node scripts/arch-cli.mjs check",
+    "export": "npm run generate && node scripts/arch-cli.mjs export",
+    "scaffold": "node scripts/arch-cli.mjs scaffold",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "npm run generate && tsc --noEmit",
     "lint": "buf lint && biome check .",
@@ -42,6 +50,7 @@
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
     "vite": "8.3.3",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "5.0.3"
   }
 }

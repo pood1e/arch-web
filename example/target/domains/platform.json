@@ -3,7 +3,7 @@
     {
       "id": "ns-platform",
       "parent": "cluster",
-      "kind": "NODE_KIND_NAMESPACE",
+      "kind": "NODE_KIND_LAYER",
       "title": "platform",
       "icon": "namespace",
       "description": "共用中间件。",
@@ -12,7 +12,7 @@
     {
       "id": "postgres",
       "parent": "ns-platform",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_STORE",
       "title": "PostgreSQL",
       "subtitle": "按服务分库",
       "icon": "postgresql",
@@ -24,7 +24,7 @@
     {
       "id": "valkey",
       "parent": "ns-platform",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_STORE",
       "title": "Valkey",
       "subtitle": "商品缓存",
       "icon": "valkey",
@@ -36,7 +36,7 @@
     {
       "id": "nats",
       "parent": "ns-platform",
-      "kind": "NODE_KIND_COMPONENT",
+      "kind": "NODE_KIND_QUEUE",
       "title": "NATS JetStream",
       "subtitle": "事件总线",
       "icon": "nats",
