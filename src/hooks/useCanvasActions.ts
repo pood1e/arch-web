@@ -8,7 +8,6 @@ import { downloadSvg } from "@/lib/exportSvg";
 import { isContainer } from "@/model/diagram";
 import type { DiagramView } from "@/model/views";
 
-const FIT_PADDING = 0.08;
 const MIN_FIT_ALL_ZOOM = 0.42;
 const MIN_READABLE_ZOOM = 0.56;
 
@@ -24,53 +23,59 @@ export function useCanvasActions(
   const flow = useReactFlow();
   const [exportError, setExportError] = useState("");
 
-  /**
-   * 优先将整张图优雅完整地展示在视口居中位置；
-   * 超大图缩放到低于可读下限时，保证清晰可读缩放比并从顶部安全区对齐浏览。
-   */
-  const showInitialView = useCallback(() => {
-    const canvas = canvasRef.current?.getBoundingClientRect();
-    if (!canvas || !elements?.nodes.length) return;
-    const bounds = getNodesBounds(elements.nodes);
-    if (!bounds.width || !bounds.height) return;
+  const fitBounds = useCallback(
+    (allowScrollable: boolean, duration = 0) => {
+      const canvas = canvasRef.current?.getBoundingClientRect();
+      if (!canvas || !elements?.nodes.length) return;
+      const bounds = getNodesBounds(elements.nodes);
+      if (!bounds.width || !bounds.height) return;
 
-    const topPad = view.source.domains.size > 0 ? 72 : 48;
-    const padX = Math.min(64, canvas.width * 0.05);
-    const padBottom = 64;
-    const fitW = (canvas.width - padX * 2) / bounds.width;
-    const fitH = (canvas.height - topPad - padBottom) / bounds.height;
-    const fitBoth = Math.min(1, fitW, fitH);
+      const topPad = view.source.domains.size > 0 ? 76 : 48;
+      const padX = Math.min(64, canvas.width * 0.05);
+      const padBottom = 64;
+      const fitW = (canvas.width - padX * 2) / bounds.width;
+      const fitH = (canvas.height - topPad - padBottom) / bounds.height;
+      const fitBoth = Math.min(1, fitW, fitH);
 
-    if (fitBoth >= MIN_FIT_ALL_ZOOM) {
-      void flow.setViewport({
-        x: (canvas.width - bounds.width * fitBoth) / 2 - bounds.x * fitBoth,
-        y:
-          topPad +
-          (canvas.height - topPad - padBottom - bounds.height * fitBoth) / 2 -
-          bounds.y * fitBoth,
-        zoom: fitBoth,
-      });
-      return;
-    }
+      if (!allowScrollable || fitBoth >= MIN_FIT_ALL_ZOOM) {
+        void flow.setViewport(
+          {
+            x: (canvas.width - bounds.width * fitBoth) / 2 - bounds.x * fitBoth,
+            y:
+              topPad +
+              (canvas.height - topPad - padBottom - bounds.height * fitBoth) / 2 -
+              bounds.y * fitBoth,
+            zoom: fitBoth,
+          },
+          duration ? { duration } : undefined,
+        );
+        return;
+      }
 
-    const zoom = Math.min(0.85, Math.max(MIN_READABLE_ZOOM, fitW));
-    const fitsWidth = bounds.width * zoom <= canvas.width - padX * 2;
-    const fitsHeight = bounds.height * zoom <= canvas.height - topPad - padBottom;
-    void flow.setViewport({
-      x: fitsWidth
-        ? (canvas.width - bounds.width * zoom) / 2 - bounds.x * zoom
-        : padX - bounds.x * zoom,
-      y: fitsHeight
-        ? topPad + (canvas.height - topPad - padBottom - bounds.height * zoom) / 2 - bounds.y * zoom
-        : topPad - bounds.y * zoom,
-      zoom,
-    });
-  }, [canvasRef, elements, flow, view.source.domains.size]);
-
-  const fitAll = useCallback(
-    () => void flow.fitView({ padding: FIT_PADDING, duration: 320 }),
-    [flow],
+      const zoom = Math.min(0.85, Math.max(MIN_READABLE_ZOOM, fitW));
+      const fitsWidth = bounds.width * zoom <= canvas.width - padX * 2;
+      const fitsHeight = bounds.height * zoom <= canvas.height - topPad - padBottom;
+      void flow.setViewport(
+        {
+          x: fitsWidth
+            ? (canvas.width - bounds.width * zoom) / 2 - bounds.x * zoom
+            : padX - bounds.x * zoom,
+          y: fitsHeight
+            ? topPad +
+              (canvas.height - topPad - padBottom - bounds.height * zoom) / 2 -
+              bounds.y * zoom
+            : topPad - bounds.y * zoom,
+          zoom,
+        },
+        duration ? { duration } : undefined,
+      );
+    },
+    [canvasRef, elements, flow, view.source.domains.size],
   );
+
+  const showInitialView = useCallback(() => fitBounds(true), [fitBounds]);
+
+  const fitAll = useCallback(() => fitBounds(false, 320), [fitBounds]);
 
   const zoomIn = useCallback(() => void flow.zoomIn({ duration: 200 }), [flow]);
   const zoomOut = useCallback(() => void flow.zoomOut({ duration: 200 }), [flow]);

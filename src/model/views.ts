@@ -140,7 +140,7 @@ function projectView(source: DiagramModel, scope: string): DiagramView {
     if (visible.has(id) && !projected.has(id)) {
       const frame = boxes.get(frameOf(id) ?? "");
       if (frame) projected.set(frame.id, frame);
-      projected.set(id, frame ? { ...node, parent: frame.id, tier: 0 } : (boxes.get(id) ?? node));
+      projected.set(id, frame ? { ...node, parent: frame.id } : (boxes.get(id) ?? node));
     }
   }
   const nodes = overview ? groupOverview(source, projected) : projected;
@@ -176,13 +176,15 @@ function domainBox(source: DiagramModel, id: string, overview: boolean): Diagram
   const tiers = chains.map(
     (chain, index) => (chain[0] ?? source.nodes.get(leaves[index]))?.tier ?? 0,
   );
+  const ownContainer = parent?.domain === id ? parent : undefined;
   return create(NodeSchema, {
     id,
-    kind: overview && domain?.expanded ? NodeKind.GROUP : NodeKind.SERVICE,
+    kind: overview && domain?.expanded ? (ownContainer?.kind ?? NodeKind.GROUP) : NodeKind.SERVICE,
     parent: overview ? "" : parent?.id,
     title: domain?.title,
     subtitle: domain?.subtitle,
     icon: domain?.icon,
+    tone: overview && domain?.expanded ? ownContainer?.tone : undefined,
     description: domain?.description,
     tier: Math.min(...tiers),
   });

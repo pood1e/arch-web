@@ -48,22 +48,24 @@ function measureText(text: string, fontSize: number): number {
 }
 
 /**
- * 按上下结构卡片（图标在上、标题居中、可选标签）估算紧凑尺寸。
+ * 按左右结构卡片（大图标在左、标题与可选短标签在右，不渲染副标题）估算紧凑尺寸。
  */
 export function measureLeaf(
   node: DiagramNode,
-  _options: { hasDomainBadge?: boolean; hasChangeBadge?: boolean } = {},
+  options: { hasDomainBadge?: boolean; hasChangeBadge?: boolean } = {},
 ): { width: number; height: number } {
-  const titleW = measureText(node.title, 12.8);
+  const titleW =
+    measureText(node.title, 13.2) +
+    (options.hasDomainBadge ? 34 : 0) +
+    (options.hasChangeBadge ? 40 : 0);
   const tags = node.tags.slice(0, 3);
   const tagsW = tags.length
     ? tags.reduce((sum, tag) => sum + measureText(tag, 10) + 14, 0) +
       Math.max(0, tags.length - 1) * 4
     : 0;
-  const idealW = Math.max(titleW, tagsW) + 34;
-  const width = Math.round(Math.min(196, Math.max(142, idealW)));
-  const titleLines = titleW > width - 24 ? 2 : 1;
-  const baseH = titleLines === 2 ? 124 : 104;
-  const height = tags.length ? baseH + 24 : baseH;
+  // 左侧大图标块（44px）+ 间距与内边距（40px）
+  const contentW = Math.max(titleW, tagsW) + 84;
+  const width = Math.round(Math.min(284, Math.max(176, contentW)));
+  const height = tags.length > 0 ? 70 : 58;
   return { width, height };
 }

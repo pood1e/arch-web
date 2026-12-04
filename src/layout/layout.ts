@@ -44,6 +44,24 @@ export async function layoutDiagram(
     direction === LayoutDirection.UNSPECIFIED ? LayoutDirection.TOP_DOWN : direction;
   const horizontal = resolvedDir === LayoutDirection.LEFT_RIGHT;
 
+  const rootOf = (id: string): string => {
+    let cur = model.nodes.get(id);
+    while (cur?.parent) cur = model.nodes.get(cur.parent);
+    return cur?.id ?? id;
+  };
+  const partitioned = partitions.size > 0;
+  const isPeerContainerEdge = (source: string, target: string) => {
+    if (!partitioned) return false;
+    const srcRoot = rootOf(source);
+    const dstRoot = rootOf(target);
+    return (
+      srcRoot !== dstRoot &&
+      model.children.has(srcRoot) &&
+      model.children.has(dstRoot) &&
+      (partitions.get(srcRoot) ?? 0) === (partitions.get(dstRoot) ?? 0)
+    );
+  };
+
   const ports = new Map<string, ElkPort[]>();
   const addPort = (nodeId: string, portId: string, side: "NORTH" | "SOUTH" | "EAST" | "WEST") =>
     ports.set(nodeId, [
@@ -51,12 +69,29 @@ export async function layoutDiagram(
       { id: portId, width: 0, height: 0, layoutOptions: { "elk.port.side": side } },
     ]);
 
+  const elkEdges: ElkExtendedEdge[] = [];
   for (const [id, edge] of model.edges) {
+    // 同分区并列容器之间的横向耦合不参与主轴分层约束，避免把同层容器压到下一层。
+    if (isPeerContainerEdge(edge.source, edge.target)) continue;
     addPort(edge.source, `${id}:source`, horizontal ? "EAST" : "SOUTH");
     addPort(edge.target, `${id}:target`, horizontal ? "WEST" : "NORTH");
+    const calls = callWeights.get(id) ?? 0;
+    const srcPart = partitioned ? (partitions.get(rootOf(edge.source)) ?? 0) : undefined;
+    const dstPart = partitioned ? (partitions.get(rootOf(edge.target)) ?? 0) : undefined;
+    // 跨层回指边（如下层回调上层认证/诊断）不赋予正向分层权重，防止破坏架构分层。
+    const upward = srcPart !== undefined && dstPart !== undefined && srcPart > dstPart;
+    elkEdges.push({
+      id,
+      sources: [`${id}:source`],
+      targets: [`${id}:target`],
+      layoutOptions: {
+        "elk.layered.priority.direction": String(upward ? 0 : calls * 10),
+        "elk.layered.priority.shortness": String(calls),
+      },
+    });
   }
 
-  const declare = (node: DiagramNode): ElkNode => {
+  const declare = (node: DiagramNode, partition?: number): ElkNode => {
     const children = model.children.get(node.id);
     if (!children) {
       const size = measureLeaf(node, {
@@ -67,45 +102,31 @@ export async function layoutDiagram(
         id: node.id,
         ...size,
         ports: ports.get(node.id),
-        layoutOptions: { "elk.portConstraints": "FIXED_SIDE" },
+        layoutOptions: {
+          "elk.portConstraints": "FIXED_SIDE",
+          ...(partition !== undefined ? { "elk.partitioning.partition": String(partition) } : {}),
+        },
       };
     }
     return {
       id: node.id,
-      children: children.map(declare),
+      children: children.map((child) => declare(child)),
       layoutOptions: {
         "elk.padding": `[top=${frameHeader(node)},left=${FRAME_PADDING},bottom=${FRAME_PADDING},right=${FRAME_PADDING}]`,
+        ...(partition !== undefined ? { "elk.partitioning.partition": String(partition) } : {}),
       },
     };
   };
 
   const roots = [...model.nodes.values()].filter((node) => !node.parent);
-  const partitioned = partitions.size > 0;
+  const declaredRoots = roots.map((node) =>
+    declare(node, partitioned ? (partitions.get(node.id) ?? 0) : undefined),
+  );
   const result = await runElk(
     {
       id: "root",
-      children: roots.map((node) => {
-        const declared = declare(node);
-        if (partitioned) {
-          declared.layoutOptions = {
-            ...declared.layoutOptions,
-            "elk.partitioning.partition": String(partitions.get(node.id) ?? 0),
-          };
-        }
-        return declared;
-      }),
-      edges: [...model.edges].map(([id]): ElkExtendedEdge => {
-        const calls = callWeights.get(id) ?? 0;
-        return {
-          id,
-          sources: [`${id}:source`],
-          targets: [`${id}:target`],
-          layoutOptions: {
-            "elk.layered.priority.direction": String(calls * 10),
-            "elk.layered.priority.shortness": String(calls),
-          },
-        };
-      }),
+      children: declaredRoots,
+      edges: elkEdges,
       layoutOptions: {
         "elk.padding": "[top=32,left=32,bottom=32,right=32]",
         ...(partitioned ? { "elk.partitioning.activate": "true" } : {}),

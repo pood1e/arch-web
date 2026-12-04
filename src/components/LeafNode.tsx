@@ -109,7 +109,6 @@ function LeafNodeView({ data, selected }: NodeProps<LeafFlowNode>) {
     domain ? "bg-info/14 text-info ring-1 ring-inset ring-info/20" : accent.badgeBg,
   );
   const tooltip = [node.subtitle, node.description].filter(Boolean).join("\n");
-  const hasCornerMeta = node.change !== Change.UNSPECIFIED || domain;
 
   return (
     <div
@@ -129,7 +128,7 @@ function LeafNodeView({ data, selected }: NodeProps<LeafFlowNode>) {
       )}
       <div
         className={clsx(
-          "pointer-events-auto relative flex size-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border bg-surface px-2.5 py-2.5 text-center shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all duration-150 group-hover:border-primary/50 group-hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
+          "pointer-events-auto relative flex size-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border bg-surface px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all duration-150 group-hover:border-primary/50 group-hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
           domain ? "border-info/55 bg-card" : accent.border,
           isExternal && "bg-accent/25",
           isQueue && "border-x-[3px]",
@@ -141,23 +140,13 @@ function LeafNodeView({ data, selected }: NodeProps<LeafFlowNode>) {
         {!domain && !isQueue && !isStore && (
           <span
             aria-hidden
-            className={clsx("absolute inset-x-4 top-0 h-[3px] rounded-b-full", accent.bar)}
+            className={clsx("absolute inset-y-2 left-0 w-[3px] rounded-r-full", accent.bar)}
           />
-        )}
-        {hasCornerMeta && (
-          <span className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-1">
-            <ChangeBadge change={node.change} />
-            {domain && (
-              <span className="rounded-full bg-info/12 px-1.5 py-px font-medium text-[10px] text-info">
-                {members}
-              </span>
-            )}
-          </span>
         )}
         <span
           className={clsx(
             "grid shrink-0 place-items-center transition-transform duration-150 group-hover:scale-105",
-            isDecision ? "my-1 size-10 rotate-45 rounded-lg" : "size-[52px] rounded-2xl",
+            isDecision ? "size-9 rotate-45 rounded-lg" : "size-11 rounded-xl",
             tileTone,
           )}
         >
@@ -166,25 +155,35 @@ function LeafNodeView({ data, selected }: NodeProps<LeafFlowNode>) {
               icon={node.icon}
               kind={node.kind}
               framed
-              className={isDecision ? "size-5" : brand ? "size-9" : "size-7"}
+              className={isDecision ? "size-5" : brand ? "size-[30px]" : "size-6"}
             />
           </span>
         </span>
-        <span className="mt-2 line-clamp-2 w-full break-words font-semibold text-[12.5px] text-foreground leading-snug">
-          {node.title}
-        </span>
-        {node.tags.length > 0 && (
-          <div className="mt-1.5 flex max-w-full flex-wrap items-center justify-center gap-1 overflow-hidden">
-            {node.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="shrink-0 rounded bg-muted px-1.5 py-px font-medium text-[10px] text-foreground/75 leading-tight"
-              >
-                {tag}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-semibold text-[13px] text-foreground leading-tight">
+              {node.title}
+            </span>
+            <ChangeBadge change={node.change} />
+            {domain && (
+              <span className="ml-auto shrink-0 rounded-full bg-info/12 px-1.5 py-px font-medium text-[10px] text-info">
+                {members}
               </span>
-            ))}
+            )}
           </div>
-        )}
+          {node.tags.length > 0 && (
+            <div className="mt-1 flex items-center gap-1 overflow-hidden">
+              {node.tags.slice(0, 3).map((tag) => (
+                <span
+                  key={tag}
+                  className="shrink-0 rounded bg-muted px-1.5 py-px font-medium text-[10px] text-foreground/75 leading-tight"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       {stepBadges && stepBadges.length > 0 && (
         <span className="pointer-events-none absolute -top-2 -left-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-bold text-[10px] text-primary-foreground shadow-sm ring-2 ring-canvas">

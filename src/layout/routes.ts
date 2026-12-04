@@ -43,38 +43,64 @@ export function routeEdges(
   for (const [id, edge] of model.edges) {
     const sourceBox = boxes.get(edge.source);
     const targetBox = boxes.get(edge.target);
+    if (!sourceBox || !targetBox) throw new Error(`连线 ${id} 缺少布局结果`);
     const sourcePort = ports.get(`${id}:source`);
     const targetPort = ports.get(`${id}:target`);
-    if (!sourceBox || !targetBox || !sourcePort || !targetPort)
-      throw new Error(`连线 ${id} 缺少布局结果`);
+    const lateral = !sourcePort || !targetPort;
 
     let sourcePosition: Position;
     let targetPosition: Position;
     let source: XYPosition;
     let target: XYPosition;
 
-    if (horizontal) {
+    const separatedX =
+      targetBox.x + targetBox.width <= sourceBox.x || sourceBox.x + sourceBox.width <= targetBox.x;
+    const separatedY =
+      targetBox.y + targetBox.height <= sourceBox.y ||
+      sourceBox.y + sourceBox.height <= targetBox.y;
+
+    if (
+      horizontal
+        ? !(separatedY && (lateral || !separatedX))
+        : separatedX && (lateral || !separatedY)
+    ) {
       const backwards = targetBox.x + targetBox.width <= sourceBox.x;
       sourcePosition = backwards ? Position.Left : Position.Right;
       targetPosition = backwards ? Position.Right : Position.Left;
       source = {
         x: backwards ? sourceBox.x : sourceBox.x + sourceBox.width,
-        y: clamp(sourcePort.y, sourceBox.y + 8, sourceBox.y + sourceBox.height - 8),
+        y: clamp(
+          sourcePort?.y ?? sourceBox.y + sourceBox.height / 2,
+          sourceBox.y + 8,
+          sourceBox.y + sourceBox.height - 8,
+        ),
       };
       target = {
         x: backwards ? targetBox.x + targetBox.width : targetBox.x,
-        y: clamp(targetPort.y, targetBox.y + 8, targetBox.y + targetBox.height - 8),
+        y: clamp(
+          targetPort?.y ?? targetBox.y + targetBox.height / 2,
+          targetBox.y + 8,
+          targetBox.y + targetBox.height - 8,
+        ),
       };
     } else {
       const upward = targetBox.y + targetBox.height <= sourceBox.y;
       sourcePosition = upward ? Position.Top : Position.Bottom;
       targetPosition = upward ? Position.Bottom : Position.Top;
       source = {
-        x: clamp(sourcePort.x, sourceBox.x + 12, sourceBox.x + sourceBox.width - 12),
+        x: clamp(
+          sourcePort?.x ?? sourceBox.x + sourceBox.width / 2,
+          sourceBox.x + 12,
+          sourceBox.x + sourceBox.width - 12,
+        ),
         y: upward ? sourceBox.y : sourceBox.y + sourceBox.height,
       };
       target = {
-        x: clamp(targetPort.x, targetBox.x + 12, targetBox.x + targetBox.width - 12),
+        x: clamp(
+          targetPort?.x ?? targetBox.x + targetBox.width / 2,
+          targetBox.x + 12,
+          targetBox.x + targetBox.width - 12,
+        ),
         y: upward ? targetBox.y + targetBox.height : targetBox.y,
       };
     }

@@ -69,7 +69,7 @@ function focusPartitions(view: DiagramView, callWeights: Map<string, number>): M
       const calls = inbound.get(node.id) ?? 0;
       const called = outbound.get(node.id) ?? 0;
       if (calls > 0 && calls >= called) return [node.id, band(main, CALLERS)];
-      if (called > 0) return [node.id, band(main, CALLEES)];
+      if (called > 0) return [node.id, band(Math.max(main, node.tier), CALLEES)];
       if (node.tier < main) return [node.id, band(main, CALLERS)];
       return [node.id, node.tier === main ? band(main, FOCUS) : band(node.tier, CALLEES)];
     }),

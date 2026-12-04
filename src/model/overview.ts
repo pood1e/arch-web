@@ -59,12 +59,15 @@ export function groupOverview(
     const group = domain ? CATEGORIES[domain.category] : node.tier > 0 ? SOUTH : NORTH;
     if (group) assigned.set(node.id, group);
   }
+  const activeGroups = new Set<Group>();
   const grouped = new Map<string, DiagramNode>();
   for (const group of ORDER) {
     const tiers = [...assigned]
       .filter(([, member]) => member === group)
       .map(([id]) => nodes.get(id)?.tier ?? 0);
-    if (!tiers.length) continue;
+    // 同一分类跨越多个架构层时保留顶层分层，避免单一外框压平不同层级。
+    if (!tiers.length || new Set(tiers).size > 1) continue;
+    activeGroups.add(group);
     grouped.set(
       group.id,
       create(NodeSchema, {
@@ -74,13 +77,13 @@ export function groupOverview(
         subtitle: group.subtitle,
         icon: "group",
         description: group.description,
-        tier: Math.min(...tiers),
+        tier: tiers[0],
       }),
     );
   }
   for (const node of nodes.values()) {
     const group = assigned.get(node.id);
-    grouped.set(node.id, group ? { ...node, parent: group.id, tier: 0 } : node);
+    grouped.set(node.id, group && activeGroups.has(group) ? { ...node, parent: group.id } : node);
   }
   return grouped;
 }
