@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { FloatingPanel, PanelItem } from "@/components/FloatingPanel";
 import type { Focus } from "@/graph/highlight";
-import { isContainer } from "@/model/architecture";
+import { isContainer } from "@/model/diagram";
 import type { DiagramView } from "@/model/views";
 
-/** 仓库清单：统计各仓库的组件数，点击高亮其组件；领域视图只列本领域涉及的仓库。 */
 export function RepositoryPanel({
   view,
   focus,
@@ -44,7 +43,7 @@ export function RepositoryPanel({
             onClick={() => onFocus(active ? null : { type: "repository", id: repository.id })}
           >
             <span className="flex items-center justify-between gap-2">
-              <span className="truncate">{repository.id}</span>
+              <span className="truncate font-medium">{repository.id}</span>
               <span className="shrink-0 text-muted-foreground">
                 {repository.url ? "" : "规划 · "}
                 {counts.get(repository.id) ?? "不在图中"}

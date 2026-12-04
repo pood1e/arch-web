@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schemas/explainer.schema.json",
   "title": "订单生命周期",
   "description": "示例商城一笔订单从提交到完成的调用时序与状态流转，涉及的组件见目标架构。",
   "figures": [

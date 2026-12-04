@@ -6,3 +6,4 @@ playwright-report/
 *.tsbuildinfo
 *.local
 /data/
+.arch-export-tmp/

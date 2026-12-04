@@ -1,0 +1,266 @@
+{
+  "$schema": "../../schemas/diagram.schema.json",
+  "title": "LLM 推理原理",
+  "subtitle": "Continuous Batching · Prefix Cache · Prefill / Decode 与 Paged KV Cache",
+  "direction": "LAYOUT_DIRECTION_LEFT_RIGHT",
+  "nodes": [
+    {
+      "id": "client",
+      "kind": "NODE_KIND_EXTERNAL",
+      "title": "调用方",
+      "subtitle": "OpenAI / SSE 客户端",
+      "icon": "client",
+      "description": "发送 Prompt 请求并接收流式 Token 响应。"
+    },
+    {
+      "id": "host",
+      "kind": "NODE_KIND_ZONE",
+      "title": "CPU 调度面",
+      "subtitle": "请求队列与块表管理",
+      "icon": "server",
+      "tone": "TONE_INFO",
+      "description": "在主机侧完成分词、Prefix Cache 匹配与连续批处理调度。"
+    },
+    {
+      "id": "tokenizer",
+      "parent": "host",
+      "kind": "NODE_KIND_STEP",
+      "title": "Tokenizer",
+      "subtitle": "文本 → Token IDs",
+      "icon": "code",
+      "description": "将输入文本切分为 Token 序列。"
+    },
+    {
+      "id": "waiting-queue",
+      "parent": "host",
+      "kind": "NODE_KIND_QUEUE",
+      "title": "请求调度队列",
+      "subtitle": "Continuous Batching",
+      "icon": "queue",
+      "tags": ["Iteration-Level"],
+      "description": "按每轮迭代动态合批新请求与解码中的序列，消除静态填充空泡。"
+    },
+    {
+      "id": "prefix-hit",
+      "parent": "host",
+      "kind": "NODE_KIND_DECISION",
+      "title": "Prefix Cache 命中？",
+      "subtitle": "Radix / Hash 块匹配",
+      "icon": "decision",
+      "description": "检查系统提示词或历史多轮对话前缀是否已有可复用的 KV 物理块。"
+    },
+    {
+      "id": "gpu",
+      "kind": "NODE_KIND_ZONE",
+      "title": "GPU 执行面",
+      "subtitle": "Transformer 计算与显存池",
+      "icon": "nvidia",
+      "tone": "TONE_PRIMARY",
+      "description": "在 HBM 与 Tensor Core 上执行并行 Prefill 与自回归 Decode。"
+    },
+    {
+      "id": "prefill",
+      "parent": "gpu",
+      "kind": "NODE_KIND_STEP",
+      "title": "Prefill 阶段",
+      "subtitle": "并行计算全部 Prompt",
+      "icon": "flame",
+      "tone": "TONE_WARNING",
+      "tags": ["Compute-Bound", "TTFT"],
+      "description": "对未命中的输入 Token 执行整段 GEMM 与 FlashAttention，生成首 Token 与 KV 状态。"
+    },
+    {
+      "id": "kv-cache",
+      "parent": "gpu",
+      "kind": "NODE_KIND_STORE",
+      "title": "Paged KV Cache",
+      "subtitle": "分页显存池 (HBM)",
+      "icon": "memory",
+      "tone": "TONE_INFO",
+      "tags": ["Block-Paged", "Zero-Copy"],
+      "description": "按固定 Block Size 非连续分配显存页，避免碎片并支持跨请求共享前缀块。"
+    },
+    {
+      "id": "decode",
+      "parent": "gpu",
+      "kind": "NODE_KIND_STEP",
+      "title": "Decode 阶段",
+      "subtitle": "逐 Token 自回归生成",
+      "icon": "gpu",
+      "tone": "TONE_SUCCESS",
+      "tags": ["Memory-Bound", "TPOT"],
+      "description": "每步仅输入上一步新生成的 1 个 Token，读取全部历史 KV Cache 计算 Attention 并采样。"
+    },
+    {
+      "id": "stop-check",
+      "parent": "gpu",
+      "kind": "NODE_KIND_DECISION",
+      "title": "命中 EOS / 上限？",
+      "subtitle": "终止条件判断",
+      "icon": "decision",
+      "description": "判断是否生成结束符或达到 max_tokens；未结束则继续下一轮 Decode。"
+    },
+    {
+      "id": "stream-out",
+      "kind": "NODE_KIND_EXTERNAL",
+      "title": "流式输出",
+      "subtitle": "Detokenizer · SSE",
+      "icon": "rocket",
+      "description": "每生成一个 Token 立即解码为文本并推送给调用方，结束后释放 KV 块引用。"
+    }
+  ],
+  "edges": [
+    {
+      "source": "client",
+      "target": "tokenizer",
+      "kind": "EDGE_KIND_CALL",
+      "label": "Prompt 请求",
+      "description": "提交输入文本与采样参数。"
+    },
+    {
+      "source": "tokenizer",
+      "target": "waiting-queue",
+      "kind": "EDGE_KIND_DATA",
+      "label": "Token 序列",
+      "description": "入队等待下一轮迭代调度。"
+    },
+    {
+      "source": "waiting-queue",
+      "target": "prefix-hit",
+      "kind": "EDGE_KIND_CALL",
+      "label": "块哈希查询",
+      "description": "按 Block 粒度比对已有前缀缓存。"
+    },
+    {
+      "source": "prefix-hit",
+      "target": "prefill",
+      "kind": "EDGE_KIND_CALL",
+      "label": "未命中 · 计算增量",
+      "description": "仅对未命中的后缀 Token 执行 Prefill 计算。"
+    },
+    {
+      "source": "prefix-hit",
+      "target": "kv-cache",
+      "kind": "EDGE_KIND_CONFIG",
+      "label": "命中 · 复用块映射",
+      "description": "直接将逻辑页表指向已有物理 KV Block，零拷贝跳过重算。"
+    },
+    {
+      "source": "prefill",
+      "target": "kv-cache",
+      "kind": "EDGE_KIND_DATA",
+      "label": "写入新 KV 块",
+      "description": "将计算得到的 Key/Value 写入显存分页池。"
+    },
+    {
+      "source": "prefill",
+      "target": "decode",
+      "kind": "EDGE_KIND_CALL",
+      "label": "产出首 Token",
+      "description": "完成 TTFT，转入自回归解码阶段。"
+    },
+    {
+      "source": "kv-cache",
+      "target": "decode",
+      "kind": "EDGE_KIND_DATA",
+      "label": "读取历史 KV",
+      "description": "每步解码读取上下文 KV，决定显存带宽压力与 TPOT。"
+    },
+    {
+      "source": "decode",
+      "target": "stop-check",
+      "kind": "EDGE_KIND_CALL",
+      "label": "采样新 Token",
+      "description": "追加新 KV 并输出当前步采样结果。"
+    },
+    {
+      "source": "stop-check",
+      "target": "decode",
+      "kind": "EDGE_KIND_FEEDBACK",
+      "label": "未结束 · 下一轮",
+      "description": "将新 Token 喂回 Decode 进入下一轮自回归迭代。"
+    },
+    {
+      "source": "stop-check",
+      "target": "stream-out",
+      "kind": "EDGE_KIND_EVENT",
+      "label": "实时推流",
+      "description": "通过 SSE 持续推送已生成 Token，结束时回收 KV 显存。"
+    }
+  ],
+  "notes": [
+    {
+      "title": "计算瓶颈 vs 访存瓶颈",
+      "description": "Prefill 一次处理整段 Prompt 属于计算密集型（决定 TTFT）；Decode 每步仅处理单 Token 但要扫过全部 KV Cache，属于显存带宽密集型（决定 TPOT）。",
+      "nodes": ["prefill", "kv-cache", "decode"]
+    },
+    {
+      "title": "Prefix Cache 显著降低 TTFT",
+      "description": "多轮对话和共享 System Prompt 通过块哈希直接复用 HBM 中已有的 KV 物理块，跳过大量重复矩阵计算。",
+      "nodes": ["prefix-hit", "kv-cache"]
+    }
+  ],
+  "flows": [
+    {
+      "id": "cold-prefill",
+      "title": "冷启动完整 Prefill → Decode",
+      "description": "首次请求未命中前缀缓存，从分词、并行预填充、写入 KV Cache 到循环解码输出的完整过程。",
+      "steps": [
+        {
+          "title": "分词与动态合批",
+          "description": "输入 Prompt 转为 Token 序列进入连续批处理队列，等待迭代调度。",
+          "nodes": ["client", "tokenizer", "waiting-queue"],
+          "edges": ["client->tokenizer", "tokenizer->waiting-queue"]
+        },
+        {
+          "title": "未命中缓存，执行 Prefill",
+          "description": "前缀匹配未命中，调度到 GPU 并行计算整段 Prompt，将生成的 KV 状态写入分页显存池。",
+          "nodes": ["prefix-hit", "prefill", "kv-cache"],
+          "edges": ["waiting-queue->prefix-hit", "prefix-hit->prefill", "prefill->kv-cache"]
+        },
+        {
+          "title": "自回归 Decode 循环",
+          "description": "首 Token 产出后进入 Decode，每步读取全部 KV Cache 采样下一个 Token，未遇到 EOS 时循环迭代。",
+          "nodes": ["kv-cache", "decode", "stop-check"],
+          "edges": [
+            "prefill->decode",
+            "kv-cache->decode",
+            "decode->stop-check",
+            "stop-check->decode"
+          ]
+        },
+        {
+          "title": "SSE 逐字流式返回",
+          "description": "每步生成的 Token 实时反分词并通过 SSE 推送给客户端，直到命中终止条件释放显存。",
+          "nodes": ["stop-check", "stream-out"],
+          "edges": ["stop-check->stream-out"]
+        }
+      ]
+    },
+    {
+      "id": "prefix-reuse",
+      "title": "Prefix Cache 命中快路径",
+      "description": "共享系统提示词或长上下文复用已有 KV 物理块，大幅缩短首字延迟（TTFT）。",
+      "steps": [
+        {
+          "title": "块哈希命中已有前缀",
+          "description": "调度面查表命中历史 KV 物理块，直接复用页表映射。",
+          "nodes": ["waiting-queue", "prefix-hit", "kv-cache"],
+          "edges": ["waiting-queue->prefix-hit", "prefix-hit->kv-cache"]
+        },
+        {
+          "title": "仅算增量并迅速进入解码",
+          "description": "跳过冗长前缀重算，只对新追加的少量问题 Token 执行 Prefill 后立刻进入 Decode 输出。",
+          "nodes": ["prefill", "kv-cache", "decode", "stream-out"],
+          "edges": [
+            "prefix-hit->prefill",
+            "prefill->decode",
+            "kv-cache->decode",
+            "decode->stop-check",
+            "stop-check->stream-out"
+          ]
+        }
+      ]
+    }
+  ]
+}

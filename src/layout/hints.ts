@@ -1,18 +1,17 @@
-import { EdgeKind } from "@/model/architecture";
+import { EdgeKind } from "@/model/diagram";
 import type { DiagramView } from "@/model/views";
 
-const CALL_KINDS = new Set([EdgeKind.REQUEST, EdgeKind.SOUTHBOUND]);
-/** 分区按 tier 分段，同段内上游调用方、本领域、下游被调用方依次排列。 */
+/** 同步调用与主数据流决定布局主轴方向；事件、配置与反馈回环不破坏分层。 */
+const DIRECTED_KINDS = new Set([EdgeKind.CALL, EdgeKind.DATA]);
 const BAND = 10;
 const CALLERS = 0;
 const FOCUS = 5;
 const CALLEES = 7;
 
-/** 按服务调用关系约束布局：调用方在上、被调用方在下。 */
 export interface LayoutHints {
-  /** 根层节点的纵向分区，数值小的在上；为空时不启用分区。 */
+  /** 顶层节点的主轴分区，数值小的在前；为空时不启用分区。 */
   partitions: Map<string, number>;
-  /** 视图连线代表的服务调用与设备南向条数；异步事件与配置加载不计。 */
+  /** 视图连线代表的主向调用/数据流条数。 */
   callWeights: Map<string, number>;
 }
 
@@ -23,7 +22,7 @@ export function layoutHints(view: DiagramView): LayoutHints {
       const members = view.bundles.get(id) ?? [id];
       const calls = members.filter((raw) => {
         const edge = source.edges.get(raw);
-        return !!edge && CALL_KINDS.has(edge.kind);
+        return !!edge && DIRECTED_KINDS.has(edge.kind);
       });
       return [id, calls.length];
     }),
@@ -34,17 +33,12 @@ export function layoutHints(view: DiagramView): LayoutHints {
   };
 }
 
-/** 总览与未划分领域的图沿用顶层 tier：北向入口在上，设备与外部投递在下。 */
 function tierPartitions({ model }: DiagramView): Map<string, number> {
   const roots = [...model.nodes.values()].filter((node) => !node.parent);
   if (!roots.some((node) => node.tier > 0)) return new Map();
   return new Map(roots.map((node) => [node.id, node.tier]));
 }
 
-/**
- * 领域视图以本领域为中轴：调用本领域多于被其调用的相邻领域与外部系统排在本领域之上，反之排在之下；
- * 双向调用持平时视为上游。本领域跨多个 tier 时（如采集与被管设备），被调用方夹在主体与更低 tier 之间。
- */
 function focusPartitions(view: DiagramView, callWeights: Map<string, number>): Map<string, number> {
   const { model, source, scope } = view;
   const rootOf = (id: string): string => {

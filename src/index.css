@@ -4,13 +4,16 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-sans:
+    "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -22,50 +25,55 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-violet: var(--violet);
+  --color-danger: var(--danger);
 }
 
 :root {
   color-scheme: light;
-  --background: #f7f3eb;
-  --foreground: #302a25;
-  --card: #fffdf8;
-  --canvas: #faf7f1;
-  --surface: #f4eee5;
-  --primary: #a4513c;
-  --muted: #f0e9df;
-  --muted-foreground: #71685e;
-  --accent: #f4e0d2;
-  --accent-foreground: #873e2e;
-  --border: #ddd4c8;
-  --input: #d4c9ba;
-  --ring: #b8664e;
-  --success: #2f7655;
-  --warning: #916117;
-  --info: #506985;
-  --violet: #71588b;
-  --graph-dots: #d8cfc2;
+  --background: #f5f2eb;
+  --foreground: #1e1b18;
+  --card: #ffffff;
+  --canvas: #faf8f4;
+  --surface: #ffffff;
+  --primary: #b54a32;
+  --primary-foreground: #ffffff;
+  --muted: #eee9df;
+  --muted-foreground: #6a6258;
+  --accent: #f7e4da;
+  --accent-foreground: #8f3521;
+  --border: #e0d9ce;
+  --input: #d5cdc0;
+  --ring: #c05e44;
+  --success: #1f7a53;
+  --warning: #b36a0d;
+  --info: #2d6699;
+  --violet: #6d4ca5;
+  --danger: #c43c3c;
+  --graph-dots: #d6cec1;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #1d1b18;
-  --foreground: #f3ede5;
-  --card: #27241f;
-  --canvas: #211f1b;
-  --surface: #312d27;
-  --primary: #e2a080;
-  --muted: #332f29;
-  --muted-foreground: #b7aca0;
-  --accent: #4a342b;
-  --accent-foreground: #f5c4a8;
-  --border: #514a40;
-  --input: #62574b;
-  --ring: #d99576;
-  --success: #87cca0;
-  --warning: #e7bc7b;
-  --info: #a5bad0;
-  --violet: #c3b0d8;
-  --graph-dots: #554d42;
+  --background: #141311;
+  --foreground: #f2ede6;
+  --card: #201e1b;
+  --canvas: #181614;
+  --surface: #25221e;
+  --primary: #e59374;
+  --primary-foreground: #1f1410;
+  --muted: #2c2823;
+  --muted-foreground: #a89f94;
+  --accent: #3f2b23;
+  --accent-foreground: #f6c2aa;
+  --border: #3d3730;
+  --input: #4c453c;
+  --ring: #e09172;
+  --success: #6fd1a0;
+  --warning: #efb868;
+  --info: #7bb3e6;
+  --violet: #bca2eb;
+  --danger: #f08078;
+  --graph-dots: #3e3830;
 }
 
 @layer base {
@@ -76,7 +84,7 @@
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased selection:bg-accent selection:text-accent-foreground;
   }
 }
 
@@ -88,24 +96,16 @@
   --xy-background-color: var(--canvas);
 }
 
-.react-flow__controls {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 9px 25px #0002;
-}
-
-.react-flow__controls-button {
-  border-bottom-color: var(--border);
-  background: var(--card);
-  color: var(--foreground);
-  fill: var(--foreground);
-}
-
-.react-flow__controls-button:hover {
-  background: var(--accent);
-}
-
 .react-flow__minimap svg {
   border-radius: inherit;
+}
+
+@keyframes arch-edge-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.arch-edge-animated {
+  animation: arch-edge-flow 0.9s linear infinite;
 }

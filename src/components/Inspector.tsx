@@ -12,17 +12,21 @@ import {
   Section,
 } from "@/components/InspectorParts";
 import type { Focus } from "@/graph/highlight";
-import { ancestors, isContainer, NodeKind, sourceUrl } from "@/model/architecture";
+import { ancestors, isContainer, NodeKind, sourceUrl } from "@/model/diagram";
 import type { PhaseStep } from "@/model/migration";
 import { type DiagramView, isDomainBox } from "@/model/views";
 
 const NODE_KIND_LABELS: Partial<Record<NodeKind, string>> = {
-  [NodeKind.CLUSTER]: "集群",
-  [NodeKind.NAMESPACE]: "命名空间",
-  [NodeKind.GROUP]: "分组",
-  [NodeKind.COMPONENT]: "运行组件",
-  [NodeKind.ARTIFACT]: "配置制品",
+  [NodeKind.ZONE]: "边界 / 环境",
+  [NodeKind.LAYER]: "子系统 / 分层",
+  [NodeKind.GROUP]: "逻辑分组",
+  [NodeKind.SERVICE]: "服务 / 组件",
+  [NodeKind.STORE]: "存储 / 数据",
+  [NodeKind.QUEUE]: "队列 / 总线",
+  [NodeKind.ARTIFACT]: "配置 / 制品",
   [NodeKind.EXTERNAL]: "外部系统",
+  [NodeKind.STEP]: "处理步骤",
+  [NodeKind.DECISION]: "条件分支",
 };
 
 interface DetailsProps {
@@ -49,18 +53,18 @@ export function Inspector({
   onOpen: (scope: string) => void;
   migration?: MigrationLink;
 }) {
-  if (!focus) return null;
+  if (!focus || focus.type === "flow") return null;
   const props = { view, id: focus.id, onFocus };
   return (
     <aside
       aria-label="详情"
-      className="absolute z-30 flex flex-col border-border bg-card shadow-xl max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[60%] max-sm:rounded-t-2xl max-sm:border-t sm:inset-y-0 sm:right-0 sm:w-[360px] sm:border-l"
+      className="absolute z-30 flex flex-col border-border bg-card/98 shadow-2xl backdrop-blur-md max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[62%] max-sm:rounded-t-2xl max-sm:border-t sm:inset-y-3 sm:right-3 sm:w-[368px] sm:rounded-2xl sm:border"
     >
       <button
         type="button"
         onClick={() => onFocus(null)}
         aria-label="关闭详情"
-        className="absolute top-3 right-3 rounded-md p-1 text-muted-foreground hover:bg-muted"
+        className="absolute top-3 right-3 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <X className="size-4" />
       </button>
@@ -92,18 +96,37 @@ function NodeDetails({
   const domain = source.domains.get(source.domainOf.get(id) ?? "");
   const step = !isContainer(node) && migration?.stepOf(id);
   const edges = [...source.edges];
+
   return (
     <>
-      <Heading icon={node.icon} title={node.title} subtitle={node.subtitle}>
+      <Heading icon={node.icon} kind={node.kind} title={node.title} subtitle={node.subtitle}>
         <Badge>{NODE_KIND_LABELS[node.kind]}</Badge>
         {domain && <Badge>{domain.title}</Badge>}
         <ChangeBadge change={node.change} className="py-px text-[11px]" />
       </Heading>
       <Breadcrumb {...{ view, id, onFocus }} />
-      <p className="mt-3 text-foreground/90 leading-relaxed">{node.description}</p>
+      {node.tags.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {node.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-md bg-muted px-2 py-0.5 font-medium text-[11px] text-foreground/80"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
+      {node.description && (
+        <p className="mt-3 text-foreground/90 leading-relaxed">{node.description}</p>
+      )}
       {step && migration && (
-        <Section title="迁移阶段">
-          <button type="button" className="link" onClick={() => migration.open(step.index)}>
+        <Section title="演进阶段">
+          <button
+            type="button"
+            className="link text-left"
+            onClick={() => migration.open(step.index)}
+          >
             阶段 {step.index + 1} · {step.title}（{step.action}）
           </button>
         </Section>
@@ -129,14 +152,14 @@ function NodeDetails({
         </Section>
       )}
       <EdgeList
-        title="访问"
+        title="下游输出"
         view={view}
         edges={edges.filter(([, edge]) => edge.source === id)}
         peer="target"
         onFocus={onFocus}
       />
       <EdgeList
-        title="被访问"
+        title="上游输入"
         view={view}
         edges={edges.filter(([, edge]) => edge.target === id)}
         peer="source"
@@ -157,7 +180,7 @@ function RepositoryDetails({ view, id, onFocus }: DetailsProps) {
       <Heading
         icon="namespace"
         title={repository.id}
-        subtitle={repository.url ? `默认分支 ${repository.branch}` : "规划中的仓库"}
+        subtitle={repository.url ? `默认分支 ${repository.branch || "main"}` : "规划中的仓库"}
       />
       <p className="mt-3 text-foreground/90 leading-relaxed">{repository.summary}</p>
       {repository.url && (
@@ -165,7 +188,7 @@ function RepositoryDetails({ view, id, onFocus }: DetailsProps) {
           打开仓库
         </OptionalLink>
       )}
-      <Section title={members.length ? "组件" : "组件（不在图中）"}>
+      <Section title={members.length ? "关联节点" : "关联节点（不在图中）"}>
         {members.map((node) => (
           <NodeButton key={node.id} view={view} id={node.id} onFocus={onFocus} />
         ))}
@@ -184,7 +207,7 @@ function NoteDetails({ view, id, onFocus }: DetailsProps) {
       </div>
       <h2 className="mt-2 font-semibold text-[15px]">{note.title}</h2>
       <p className="mt-2 text-foreground/90 leading-relaxed">{note.description}</p>
-      <Section title="涉及">
+      <Section title="涉及节点">
         {note.nodes.map((nodeId) => (
           <NodeButton key={nodeId} view={view} id={nodeId} onFocus={onFocus} />
         ))}

@@ -2,10 +2,9 @@ syntax = "proto3";
 
 package arch.v1;
 
-// Explainer 是一组按顺序排列的 Mermaid 示意图，说明流程、时序或机制。
+// Explainer 是一组按顺序排列的 Mermaid 示意图，说明流程、时序、状态或量化指标。
 message Explainer {
   string title = 1;
-  // 页面导语。
   string description = 2;
   repeated Figure figures = 3;
 }
@@ -14,6 +13,6 @@ message Explainer {
 message Figure {
   string title = 1;
   string description = 2;
-  // 同目录下的 Mermaid 源文件名，如 lifecycle.mmd；去掉扩展名后作为 URL 定位用的 ID。
+  // 同目录下的 Mermaid 源文件名，如 lifecycle.mmd；去掉扩展名作为 URL 定位 ID。
   string source = 3;
 }

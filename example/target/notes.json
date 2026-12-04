@@ -10,5 +10,38 @@
       "description": "通知服务订阅订单事件，短信渠道故障不阻塞下单。",
       "nodes": ["order-service", "nats", "notifier"]
     }
+  ],
+  "flows": [
+    {
+      "id": "checkout",
+      "title": "下单与异步通知主链路",
+      "description": "顾客下单后依次经过入口路由、扣减库存、创建支付，再通过事件总线异步触发短信通知。",
+      "steps": [
+        {
+          "title": "入口接入与路由",
+          "description": "顾客请求经 Traefik 终止 TLS 并转发至订单服务。",
+          "nodes": ["customer", "traefik", "order-service"],
+          "edges": ["customer->traefik", "traefik->order-service"]
+        },
+        {
+          "title": "校验扣库存并落单",
+          "description": "订单服务同步调用商品服务锁定库存，并将订单记录写入独立 orders 库。",
+          "nodes": ["order-service", "catalog-service", "postgres"],
+          "edges": ["order-service->catalog-service", "order-service->postgres"]
+        },
+        {
+          "title": "发起支付并发布事件",
+          "description": "调用支付网关完成扣款后，向 NATS JetStream 发布订单已支付事件。",
+          "nodes": ["order-service", "payment", "nats"],
+          "edges": ["order-service->payment", "order-service->nats"]
+        },
+        {
+          "title": "异步发送短信通知",
+          "description": "通知服务持久订阅订单事件并调用短信服务，与下单主路径彻底解耦。",
+          "nodes": ["nats", "notifier", "sms"],
+          "edges": ["notifier->nats", "notifier->sms"]
+        }
+      ]
+    }
   ]
 }

@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { ArchitectureView, Status, useViewSettings } from "@/components/ArchitectureView";
+import { DiagramViewComponent, Status, useViewSettings } from "@/components/DiagramView";
 import { ExplainerView } from "@/components/ExplainerView";
 import { MigrationView } from "@/components/MigrationView";
-import { DiagramTabs, ScopeSelect } from "@/components/Toolbar";
+import { DiagramTabs } from "@/components/Toolbar";
 import type { Focus } from "@/graph/highlight";
 import { useHashRoute } from "@/hooks/useHashRoute";
-import { parseArchitecture } from "@/model/architecture";
-import { DIAGRAMS, EXPLAINERS, MIGRATIONS, PAGES, type Page } from "@/model/diagrams";
+import type { Page } from "@/model/catalog";
+import { DIAGRAMS, EXPLAINERS, MIGRATIONS, PAGES } from "@/model/data";
+import { parseDiagram } from "@/model/diagram";
 import { parseExplainer } from "@/model/explainer";
 import { parseMigration, stepOf } from "@/model/migration";
 import { scopeOf, viewOf } from "@/model/views";
 
-/** 解析失败的页面保留错误信息，打开时显示。 */
 function load<T>(id: string, parse: () => T, fallback: string) {
   try {
     return { id, model: parse(), error: "" };
@@ -21,7 +21,7 @@ function load<T>(id: string, parse: () => T, fallback: string) {
 }
 
 const LOADED = DIAGRAMS.map(({ id, fragments }) =>
-  load(id, () => parseArchitecture(fragments), "架构数据解析失败"),
+  load(id, () => parseDiagram(fragments), "图表数据解析失败"),
 );
 const diagramOf = (id: string) => LOADED.find((item) => item.id === id)?.model ?? undefined;
 const ROADMAPS = MIGRATIONS.map(({ id, source }) =>
@@ -35,11 +35,9 @@ const TITLES: Record<Page["kind"], (id: string) => string | undefined> = {
   explainer: (id) => EXPLAINED.find((item) => item.id === id)?.model?.title,
   migration: (id) => ROADMAPS.find((item) => item.id === id)?.model?.title,
 };
-/** 标签顺序见 PAGES：迁移路线连同起点与终点在前，其余页面在后。 */
-const TABS = PAGES.map(({ id, kind }) => ({ id, label: TITLES[kind](id) || id }));
+const TABS = PAGES.map(({ id, kind }) => ({ id, kind, label: TITLES[kind](id) || id }));
 const PAGE_IDS = TABS.map((tab) => tab.id);
 
-/** 按 URL 选择页面及其中的领域、迁移阶段或示意图；跨页定位时把待选中的节点带到目标视图。 */
 export function App() {
   const [route, navigate] = useHashRoute(PAGE_IDS);
   const [pending, setPending] = useState<{ key: string; focus: Focus }>();
@@ -94,33 +92,17 @@ export function App() {
   const view = viewOf(diagram.model, route.scope);
   const key = `${diagram.id}/${view.scope}`;
   const open = (scope: string, focus: Focus = null) => go(diagram.id, scope, focus);
-  // 详情中的迁移阶段取以本图为终点的迁移路线，其次为以本图为起点的；不在任何迁移路线中的图不显示。
   const linked =
     ROADMAPS.find((item) => item.model?.targetId === diagram.id) ??
     ROADMAPS.find((item) => item.model?.baselineId === diagram.id);
   const roadmap = linked?.model;
   const side = roadmap?.targetId === diagram.id ? "target" : "baseline";
-  const domains = [...view.source.domains.values()];
-  const nav = (
-    <>
-      {tabs}
-      {domains.length > 0 && (
-        <ScopeSelect
-          items={[
-            { id: "", label: "领域总览" },
-            ...domains.map((domain) => ({ id: domain.id, label: domain.title })),
-          ]}
-          active={view.scope}
-          onChange={open}
-        />
-      )}
-    </>
-  );
+
   return (
-    <ArchitectureView
+    <DiagramViewComponent
       key={key}
       view={view}
-      nav={nav}
+      nav={tabs}
       settings={settings}
       initialFocus={pending?.key === key ? pending.focus : null}
       onNavigate={open}

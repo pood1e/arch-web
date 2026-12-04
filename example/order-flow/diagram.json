@@ -1,0 +1,232 @@
+{
+  "$schema": "../../schemas/diagram.schema.json",
+  "title": "下单链路",
+  "subtitle": "横向逻辑图 · 下单校验、扣库存、落库与支付流转",
+  "direction": "LAYOUT_DIRECTION_LEFT_RIGHT",
+  "repositories": [
+    {
+      "id": "shop-web",
+      "url": "https://gitlab.example.com/shop/web",
+      "branch": "main",
+      "summary": "商城前端"
+    },
+    {
+      "id": "shop-order",
+      "url": "https://gitlab.example.com/shop/order",
+      "branch": "main",
+      "summary": "订单服务"
+    },
+    {
+      "id": "shop-catalog",
+      "url": "https://gitlab.example.com/shop/catalog",
+      "branch": "main",
+      "summary": "商品服务"
+    },
+    {
+      "id": "payment-sdk",
+      "url": "https://github.com/example/payment-sdk",
+      "branch": "main",
+      "summary": "支付平台官方 SDK"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "customer",
+      "kind": "NODE_KIND_EXTERNAL",
+      "title": "顾客",
+      "subtitle": "浏览器 · App",
+      "icon": "user",
+      "description": "提交订单并完成支付。"
+    },
+    {
+      "id": "web",
+      "kind": "NODE_KIND_SERVICE",
+      "title": "商城前端",
+      "subtitle": "Vue",
+      "icon": "vue",
+      "repository": "shop-web",
+      "description": "收集购物车与收货信息，调用订单接口。"
+    },
+    {
+      "id": "order-process",
+      "kind": "NODE_KIND_GROUP",
+      "title": "订单服务进程",
+      "subtitle": "Spring Boot",
+      "icon": "springboot",
+      "description": "一次下单在同一进程内依次完成校验、扣库存、落库与支付。"
+    },
+    {
+      "id": "order-api",
+      "parent": "order-process",
+      "kind": "NODE_KIND_STEP",
+      "title": "下单编排",
+      "subtitle": "POST /api/orders",
+      "icon": "api",
+      "repository": "shop-order",
+      "source": "src/api",
+      "description": "校验参数与幂等键，编排库存扣减、落库与支付。"
+    },
+    {
+      "id": "stock-check",
+      "parent": "order-process",
+      "kind": "NODE_KIND_DECISION",
+      "title": "库存充足？",
+      "subtitle": "预占结果判定",
+      "icon": "decision",
+      "description": "库存不足时立刻拒绝下单，不进入支付环节。"
+    },
+    {
+      "id": "payment-client",
+      "parent": "order-process",
+      "kind": "NODE_KIND_SERVICE",
+      "title": "支付客户端",
+      "subtitle": "官方 SDK",
+      "icon": "send",
+      "repository": "payment-sdk",
+      "source": "client",
+      "description": "以官方 SDK 发起支付并校验回调签名。"
+    },
+    {
+      "id": "inventory",
+      "kind": "NODE_KIND_SERVICE",
+      "title": "库存扣减",
+      "subtitle": "商品服务",
+      "icon": "inventory",
+      "repository": "shop-catalog",
+      "description": "按订单行预占库存，避免超卖。"
+    },
+    {
+      "id": "order-db",
+      "kind": "NODE_KIND_STORE",
+      "title": "订单库",
+      "subtitle": "PostgreSQL",
+      "icon": "postgresql",
+      "repository": "shop-order",
+      "tags": ["ACID"],
+      "description": "保存订单与支付状态。"
+    },
+    {
+      "id": "payment",
+      "kind": "NODE_KIND_EXTERNAL",
+      "title": "支付平台",
+      "subtitle": "第三方",
+      "icon": "plug",
+      "description": "完成扣款并异步回调支付结果。"
+    }
+  ],
+  "edges": [
+    {
+      "source": "customer",
+      "target": "web",
+      "kind": "EDGE_KIND_CALL",
+      "label": "HTTPS",
+      "description": "提交订单。"
+    },
+    {
+      "source": "web",
+      "target": "order-api",
+      "kind": "EDGE_KIND_CALL",
+      "label": "REST",
+      "description": "创建订单。"
+    },
+    {
+      "source": "order-api",
+      "target": "inventory",
+      "kind": "EDGE_KIND_CALL",
+      "label": "预占库存",
+      "description": "同步扣减库存，防止超卖。"
+    },
+    {
+      "source": "inventory",
+      "target": "stock-check",
+      "kind": "EDGE_KIND_DATA",
+      "label": "预占结果",
+      "description": "返回成功或库存不足。"
+    },
+    {
+      "source": "stock-check",
+      "target": "order-db",
+      "kind": "EDGE_KIND_DATA",
+      "label": "充足 · 落库",
+      "description": "写入待支付订单记录。"
+    },
+    {
+      "source": "stock-check",
+      "target": "payment-client",
+      "kind": "EDGE_KIND_CALL",
+      "label": "发起支付",
+      "description": "仅在库存扣减成功后创建支付单。"
+    },
+    {
+      "source": "stock-check",
+      "target": "web",
+      "kind": "EDGE_KIND_FEEDBACK",
+      "label": "不足 · 快速拒绝",
+      "description": "返回 409 库存不足，不触发支付。"
+    },
+    {
+      "source": "payment-client",
+      "target": "payment",
+      "kind": "EDGE_KIND_CALL",
+      "label": "HTTPS",
+      "description": "调用支付平台创建支付单。"
+    }
+  ],
+  "notes": [
+    {
+      "title": "先扣库存再支付",
+      "description": "库存扣减失败时不创建支付，避免已扣款却无货。",
+      "nodes": ["order-api", "inventory", "stock-check", "payment-client"]
+    }
+  ],
+  "flows": [
+    {
+      "id": "happy-path",
+      "title": "正常下单支付",
+      "description": "库存充足时完整走通预占、落库与支付创建。",
+      "steps": [
+        {
+          "title": "提交下单请求",
+          "description": "顾客通过前端发起 REST 下单请求。",
+          "nodes": ["customer", "web", "order-api"],
+          "edges": ["customer->web", "web->order-api"]
+        },
+        {
+          "title": "预占并校验库存",
+          "description": "调用商品服务预占库存并检查结果。",
+          "nodes": ["order-api", "inventory", "stock-check"],
+          "edges": ["order-api->inventory", "inventory->stock-check"]
+        },
+        {
+          "title": "落库并创建支付单",
+          "description": "库存通过后落库待支付订单，并通过官方 SDK 唤起支付平台。",
+          "nodes": ["stock-check", "order-db", "payment-client", "payment"],
+          "edges": [
+            "stock-check->order-db",
+            "stock-check->payment-client",
+            "payment-client->payment"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "out-of-stock",
+      "title": "库存不足快速失败",
+      "description": "预占失败时直接回绝请求，彻底短路后续写库与支付。",
+      "steps": [
+        {
+          "title": "尝试预占库存",
+          "description": "订单服务请求商品服务扣减库存。",
+          "nodes": ["order-api", "inventory", "stock-check"],
+          "edges": ["order-api->inventory", "inventory->stock-check"]
+        },
+        {
+          "title": "快速失败返回",
+          "description": "判定库存不足后立刻返回前端提示，不触碰订单库和支付平台。",
+          "nodes": ["stock-check", "web"],
+          "edges": ["stock-check->web"]
+        }
+      ]
+    }
+  ]
+}

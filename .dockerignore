@@ -5,3 +5,4 @@ src/gen
 test-results
 playwright-report
 data
+.arch-export-tmp

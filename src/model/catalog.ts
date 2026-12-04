@@ -1,32 +1,11 @@
-// 数据目录在构建时由 ARCH_DATA 选择，见 vite.config.ts。
 import { fromJsonString } from "@bufbuild/protobuf";
 import { MigrationSchema } from "@/gen/arch/v1/migration_pb";
+import { stripJsonSchema } from "@/model/json";
 
-// 数据目录下每个一级子目录是一个页面：直接含 *.mmd 的是示意图页，其 *.json 为清单；其余是架构图，
-// 任意层级的 *.json 都是片段，按路径顺序合成。根目录的每个 *.json 是一条迁移路线，文件名为其 ID。
-const fragmentFiles = import.meta.glob<string>("@data/*/**/*.json", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-const figureFiles = import.meta.glob<string>("@data/*/*.mmd", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-const migrationFiles = import.meta.glob<string>("@data/*.json", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-
-/** 数据目录中的文件，键为 import.meta.glob 路径。 */
+/** 数据目录中的文件，键为相对前缀的路径。 */
 export interface DataFiles {
-  /** 一级子目录中任意层级的 JSON：架构图片段或示意图清单。 */
   fragments: Readonly<Record<string, string>>;
-  /** 一级子目录中的 Mermaid 源文件。 */
   figures: Readonly<Record<string, string>>;
-  /** 根目录的迁移路线。 */
   migrations: Readonly<Record<string, string>>;
 }
 
@@ -37,16 +16,13 @@ export interface DiagramSource {
 
 export interface ExplainerSource {
   id: string;
-  /** 目录中的 JSON，键为路径。 */
   manifests: Record<string, string>;
-  /** Mermaid 源码，键为文件名。 */
   sources: Record<string, string>;
 }
 
 export interface MigrationSource {
   id: string;
   source: string;
-  /** 声明的起点与终点架构图目录名，无法解析时为空。 */
   baseline: string;
   target: string;
 }
@@ -56,30 +32,18 @@ export interface Page {
   kind: "diagram" | "explainer" | "migration";
 }
 
-/** 架构图、示意图页、迁移路线与标签顺序；ID 用于 URL hash。 */
-export const {
-  diagrams: DIAGRAMS,
-  explainers: EXPLAINERS,
-  migrations: MIGRATIONS,
-  pages: PAGES,
-} = indexData(
-  { fragments: fragmentFiles, figures: figureFiles, migrations: migrationFiles },
-  __ARCH_DATA_PREFIX__,
-);
-
-/**
- * 按数据目录前缀把文件分为架构图、示意图页与迁移路线。标签顺序：迁移路线按 ID 排序，各自连同作为
- * 起点与终点的架构图依次排在前面，其余页面按目录名排序。
- */
-export function indexData(
-  files: DataFiles,
-  prefix: string,
-): {
+export interface CatalogIndex {
   diagrams: DiagramSource[];
   explainers: ExplainerSource[];
   migrations: MigrationSource[];
   pages: Page[];
-} {
+}
+
+/**
+ * 按数据目录前缀索引结构图、示意图页与迁移路线。
+ * 顺序：迁移路线按 ID 排序连同其起点与终点在前，其余页面按目录名排序在后。
+ */
+export function indexData(files: DataFiles, prefix: string): CatalogIndex {
   const fragments = byDirectory(files.fragments, prefix);
   const figures = byDirectory(files.figures, prefix);
   const directories = new Set([...fragments.keys(), ...figures.keys()]);
@@ -127,7 +91,6 @@ export function indexData(
   };
 }
 
-/** 按一级子目录分组，组内键保留原路径。 */
 function byDirectory(files: Readonly<Record<string, string>>, prefix: string) {
   const groups = new Map<string, Record<string, string>>();
   for (const [path, source] of Object.entries(files)) {
@@ -137,10 +100,9 @@ function byDirectory(files: Readonly<Record<string, string>>, prefix: string) {
   return groups;
 }
 
-/** 迁移路线声明的起点与终点；格式错误留给 parseMigration 报告。 */
 function endpoints(source: string): { baseline: string; target: string } {
   try {
-    const { baseline, target } = fromJsonString(MigrationSchema, source);
+    const { baseline, target } = fromJsonString(MigrationSchema, stripJsonSchema(source));
     return { baseline, target };
   } catch {
     return { baseline: "", target: "" };

@@ -8,8 +8,13 @@ test("renders explainer figures and links to each of them", async ({ page }) => 
   const figures = page.getByRole("figure");
   await expect(figures).toHaveCount(3);
   const checkout = page.getByRole("figure", { name: /下单与支付/ });
-  await expect(checkout.locator("svg").getByText("支付回调")).toBeVisible();
-  await expect(page.getByRole("figure", { name: /订单状态/ }).locator("svg")).toBeVisible();
+  await expect(checkout.locator('svg[id^="mermaid-"]').getByText("支付回调")).toBeVisible();
+  await expect(
+    page.getByRole("figure", { name: /订单状态/ }).locator('svg[id^="mermaid-"]'),
+  ).toBeVisible();
+
+  await checkout.getByRole("button", { name: "查看 Mermaid 源码" }).click();
+  await expect(checkout.locator("pre code")).toContainText("sequenceDiagram");
 
   await page
     .getByRole("navigation", { name: "示意图" })

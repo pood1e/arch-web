@@ -1,10 +1,17 @@
 import clsx from "clsx";
-import { Box } from "lucide-react";
-import { ICONS, isDarkBrand } from "@/lib/icons";
+import { isDarkBrand, resolveIcon } from "@/lib/icons";
+import { NodeKind } from "@/model/diagram";
 
-export function NodeIcon({ icon, className = "size-5" }: { icon: string; className?: string }) {
-  const definition = ICONS[icon];
-  if (!definition) return <Box className={className} strokeWidth={1.8} aria-hidden />;
+export function NodeIcon({
+  icon,
+  kind = NodeKind.UNSPECIFIED,
+  className = "size-5",
+}: {
+  icon?: string;
+  kind?: NodeKind;
+  className?: string;
+}) {
+  const definition = resolveIcon(icon, kind);
   if ("asset" in definition) {
     const { asset } = definition;
     return (
@@ -21,7 +28,7 @@ export function NodeIcon({ icon, className = "size-5" }: { icon: string; classNa
   }
   if ("glyph" in definition) {
     const Glyph = definition.glyph;
-    return <Glyph className={className} strokeWidth={1.8} aria-hidden />;
+    return <Glyph className={className} strokeWidth={1.85} aria-hidden />;
   }
   const { brand } = definition;
   return (

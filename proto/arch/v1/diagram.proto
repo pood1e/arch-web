@@ -1,0 +1,193 @@
+syntax = "proto3";
+
+package arch.v1;
+
+// Diagram 是一张交互式结构图，适用于系统架构图、原理图、数据流图与逻辑图。
+message Diagram {
+  string title = 1;
+  // 副标题或基线说明，如版本信息、核心机制概括。
+  string subtitle = 2;
+  // 布局方向，默认自上而下；原理图与流水线推荐自左向右。
+  LayoutDirection direction = 3;
+  // 默认连线标签显示策略。
+  EdgeLabelMode edge_labels = 4;
+  // 代码仓库清单，供节点关联源码地址。
+  repeated Repository repositories = 5;
+  repeated Node nodes = 6;
+  repeated Edge edges = 7;
+  // 职责领域划分；声明后提供领域总览与单领域下钻视图。
+  repeated Domain domains = 8;
+  // 设计要点与批注，点击高亮涉及的节点。
+  repeated Note notes = 9;
+  // 核心执行链路或原理演进步骤，支持分步交互高亮。
+  repeated Flow flows = 10;
+}
+
+enum LayoutDirection {
+  LAYOUT_DIRECTION_UNSPECIFIED = 0;
+  // 自上而下，适合分层架构与调用拓扑。
+  LAYOUT_DIRECTION_TOP_DOWN = 1;
+  // 自左向右，适合原理图、流水线与数据流。
+  LAYOUT_DIRECTION_LEFT_RIGHT = 2;
+}
+
+enum EdgeLabelMode {
+  EDGE_LABEL_MODE_UNSPECIFIED = 0;
+  // 始终显示连线标签。
+  EDGE_LABEL_MODE_ALWAYS = 1;
+  // 仅在聚焦、悬停或链路漫游时显示标签。
+  EDGE_LABEL_MODE_FOCUS = 2;
+}
+
+enum Tone {
+  TONE_UNSPECIFIED = 0;
+  TONE_PRIMARY = 1;
+  TONE_INFO = 2;
+  TONE_SUCCESS = 3;
+  TONE_WARNING = 4;
+  TONE_VIOLET = 5;
+  TONE_DANGER = 6;
+}
+
+// Domain 是职责归属与视图单元，与容器嵌套层级正交。
+message Domain {
+  // 领域 ID，与节点 ID 互不重复。
+  string id = 1;
+  string title = 2;
+  string subtitle = 3;
+  string icon = 4;
+  string description = 5;
+  DomainCategory category = 6;
+  // 在总览中以范围框展开展示内部节点。
+  bool expanded = 7;
+}
+
+enum DomainCategory {
+  DOMAIN_CATEGORY_UNSPECIFIED = 0;
+  // 核心：主链路或生产必需。
+  DOMAIN_CATEGORY_CORE = 1;
+  // 可选：按需启用。
+  DOMAIN_CATEGORY_OPTIONAL = 2;
+  // 研发：测试与研发支撑。
+  DOMAIN_CATEGORY_DEVELOPMENT = 3;
+}
+
+// Note 是一条批注或架构要点及其涉及的节点。
+message Note {
+  string title = 1;
+  string description = 2;
+  // 涉及节点 ID，容器代表其全部后代。
+  repeated string nodes = 3;
+}
+
+// Flow 描述一条核心链路或原理演进流程，由有序步骤组成。
+message Flow {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  repeated FlowStep steps = 4;
+}
+
+// FlowStep 是链路中的单个步骤。
+message FlowStep {
+  string title = 1;
+  string description = 2;
+  // 本步骤高亮的节点 ID，容器代表其全部后代。
+  repeated string nodes = 3;
+  // 本步骤高亮的连线 ID（显式 id 或 "source->target"）。
+  repeated string edges = 4;
+}
+
+// Repository 是组件源码或部署配置所在的代码仓库。
+message Repository {
+  string id = 1;
+  // 仓库 Web 地址，规划中的仓库可为空。
+  string url = 2;
+  string branch = 3;
+  string summary = 4;
+}
+
+enum NodeKind {
+  NODE_KIND_UNSPECIFIED = 0;
+  // 顶层边界、集群或运行环境（容器）。
+  NODE_KIND_ZONE = 1;
+  // 子边界、命名空间或系统分层（容器）。
+  NODE_KIND_LAYER = 2;
+  // 逻辑分组或模块集合（容器）。
+  NODE_KIND_GROUP = 3;
+  // 服务、模块或处理器（叶子）。
+  NODE_KIND_SERVICE = 4;
+  // 数据库、缓存、对象存储或内存池（叶子）。
+  NODE_KIND_STORE = 5;
+  // 消息队列、事件总线或通道（叶子）。
+  NODE_KIND_QUEUE = 6;
+  // 配置、规则、模型权重或制品（叶子）。
+  NODE_KIND_ARTIFACT = 7;
+  // 系统边界之外的用户、硬件设备或第三方服务（叶子）。
+  NODE_KIND_EXTERNAL = 8;
+  // 处理阶段、计算步骤或状态（叶子）。
+  NODE_KIND_STEP = 9;
+  // 条件判断、分支或路由决策（叶子）。
+  NODE_KIND_DECISION = 10;
+}
+
+message Node {
+  string id = 1;
+  // 所属容器节点 ID，为空表示顶层节点。
+  string parent = 2;
+  NodeKind kind = 3;
+  string title = 4;
+  // 简短摘要：职责、技术栈、规格或关键参数。
+  string subtitle = 5;
+  // 图标键：支持品牌名、通用语义名或 Lucide 名称；留空按 kind 自动分配。
+  string icon = 6;
+  // 可选强调色语义。
+  Tone tone = 7;
+  // 简短属性徽标，如协议、精度、复杂度。
+  repeated string tags = 8;
+  string description = 9;
+  // 来源仓库 ID 与仓库内路径。
+  string repository = 10;
+  string source = 11;
+  // 相对迁移起点的变化标记。
+  Change change = 12;
+  // 顶层节点的主轴分区序号，数值小的在前；全为 0 时按连线自动排布。
+  uint32 tier = 13;
+  // 所属领域 ID；容器声明由后代继承。
+  string domain = 14;
+}
+
+enum Change {
+  CHANGE_UNSPECIFIED = 0;
+  CHANGE_ADDED = 1;
+  CHANGE_REWORKED = 2;
+}
+
+enum EdgeKind {
+  EDGE_KIND_UNSPECIFIED = 0;
+  // 同步调用、请求或控制流。
+  EDGE_KIND_CALL = 1;
+  // 数据流、读写或张量/文件传输。
+  EDGE_KIND_DATA = 2;
+  // 异步事件、消息发布与订阅。
+  EDGE_KIND_EVENT = 3;
+  // 配置、规则、依赖或元数据加载。
+  EDGE_KIND_CONFIG = 4;
+  // 回调、反馈、告警或重试回环。
+  EDGE_KIND_FEEDBACK = 5;
+}
+
+// Edge 由发起方指向目标方。
+message Edge {
+  // 可选唯一 ID；留空时默认生成为 "source->target"（同向多边附加序号）。
+  string id = 1;
+  string source = 2;
+  string target = 3;
+  // 连线类型；留空默认视为 EDGE_KIND_CALL。
+  EdgeKind kind = 4;
+  // 协议、动作或传输内容摘要。
+  string label = 5;
+  string description = 6;
+  // 双向通道标记。
+  bool bidirectional = 7;
+}

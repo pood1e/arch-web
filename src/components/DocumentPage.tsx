@@ -4,7 +4,6 @@ import { type ReactNode, useEffect } from "react";
 import { ThemeButton, Toolbar } from "@/components/Toolbar";
 import type { Theme } from "@/hooks/useTheme";
 
-/** 文档式页面：工具栏与居中滚动的正文；anchor 为 URL 定位的元素 ID，变化时滚动到该处。 */
 export function DocumentPage({
   title,
   summary = "",
@@ -29,17 +28,16 @@ export function DocumentPage({
 
   return (
     <div className="flex h-dvh flex-col">
-      <Toolbar baseline={summary} tabs={nav} showEdgeLegend={false}>
+      <Toolbar subtitle={summary} tabs={nav}>
         <ThemeButton theme={theme.preference} onChange={theme.setPreference} />
       </Toolbar>
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-        <div className="mx-auto max-w-[1440px] px-4 py-4">{children}</div>
+        <div className="mx-auto max-w-[1360px] px-5 py-5">{children}</div>
       </main>
     </div>
   );
 }
 
-/** 页内章节导航：编号链接指向各章节；sequential 时以箭头相连，表示按顺序执行。 */
 export function SectionNav({
   label,
   items,
@@ -61,9 +59,9 @@ export function SectionNav({
               href={item.href}
               aria-current={item.current ? (sequential ? "step" : "location") : undefined}
               className={clsx(
-                "flex items-center gap-1.5 rounded-full border px-2.5 py-1",
+                "flex items-center gap-1.5 rounded-full border px-3 py-1 transition-colors",
                 item.current
-                  ? "border-primary/60 bg-accent text-accent-foreground"
+                  ? "border-primary/60 bg-accent font-medium text-accent-foreground"
                   : "border-border bg-card hover:bg-muted",
               )}
             >
